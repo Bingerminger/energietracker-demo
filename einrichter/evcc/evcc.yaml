@@ -1,0 +1,231 @@
+# evcc im Demohaus: Demo-Geräte für die Live-Anzeige, Namen wie im Demohaushalt.
+# Grundlage: cmd/demo.yaml von evcc 0.319.0 (https://github.com/evcc-io/evcc, MIT-Lizenz, Copyright evcc.io; Text in
+# einrichter/evcc/LICENSE.evcc),
+# angepasst: ein Ladepunkt und ein Fahrzeug mit den Namen der Ladevorgänge des Haushalts, Wärmepumpe, PV mit der
+# Leistung des Hauses und einem Tagesgang (nachts keine Sonne), Speicher. Der Einrichter setzt die {{…}}-Werte ein.
+# Warum nicht `evcc --demo`: Das lädt immer die eingebaute Konfiguration (zwei Ladepunkte „Carport“/„Garage“, vier
+# Fahrzeuge, 15,5 kWp), die nicht zu den Ladevorgängen des Haushalts passt.
+network:
+  port: 7070
+
+log: info
+
+interval: 10s
+
+javascript:
+  - vm: shared
+    script: |
+      state = {
+        residualpower: 450,
+        pvpower: 0,
+        batterypower: 0,
+        batterySoc: 55,
+        gridpower: 0,
+        loadpoints: [
+          { enabled: true, vehicleSoc: 48, maxcurrent: 6, phases: 1, chargepower: 0 }
+        ],
+        heatpump: { mode: 2, power: 0, temp: 48 }
+      };
+      // Sonne nach der Uhrzeit des Hauses (TZ des Containers): Sinusbogen zwischen Auf- und Untergang, im Winter
+      // flacher und kürzer als im Sommer; dazu ein wenig Wolkenrauschen
+      function sonne() {
+        var d = new Date();
+        var h = d.getHours() + d.getMinutes() / 60;
+        var tag = (d.getMonth() * 30.4 + d.getDate() - 172) / 365 * 2 * Math.PI;
+        var sommer = (Math.cos(tag) + 1) / 2;
+        var auf = 8.2 - 3.2 * sommer, unter = 16.3 + 5.0 * sommer;
+        if (h <= auf || h >= unter) return 0;
+        var spitze = {{PV_KWP}} * 1000 * (0.28 + 0.5 * sommer);
+        return Math.max(0, spitze * Math.sin(Math.PI * (h - auf) / (unter - auf)) * (0.85 + 0.15 * Math.random()));
+      }
+
+meters:
+  - name: grid
+    type: custom
+    power:
+      source: js
+      vm: shared
+      script: |
+        state.gridpower = state.loadpoints[0].chargepower + state.heatpump.power + state.residualpower - batterypower - pvpower;
+        state.gridpower;
+      in:
+        - name: pvpower
+          type: float
+          config:
+            source: js
+            vm: shared
+            script: |
+              state.pvpower = sonne();
+              state.pvpower
+        - name: batterypower
+          type: float
+          config:
+            source: js
+            vm: shared
+            script: |
+              var ueberschuss = state.pvpower - state.residualpower - state.heatpump.power - state.loadpoints[0].chargepower;
+              if (ueberschuss > 100 && state.batterySoc < 100) state.batterypower = -Math.min(ueberschuss, {{SPEICHER_KW}} * 1000);
+              else if (ueberschuss < -100 && state.batterySoc > 10) state.batterypower = Math.min(-ueberschuss, {{SPEICHER_KW}} * 1000);
+              else state.batterypower = 0;
+              state.batterypower
+
+  - name: pv
+    type: custom
+    power:
+      source: js
+      vm: shared
+      script: state.pvpower;
+
+  - name: battery
+    type: custom
+    power:
+      source: js
+      vm: shared
+      script: state.batterypower;
+    soc:
+      source: js
+      vm: shared
+      script: |
+        if (state.batterypower < 0) state.batterySoc += 0.2; else if (state.batterypower > 0) state.batterySoc -= 0.2;
+        if (state.batterySoc < 10) state.batterySoc = 10;
+        if (state.batterySoc > 100) state.batterySoc = 100;
+        state.batterySoc;
+    capacity: {{SPEICHER_KWH}}
+
+  - name: meter_charger_1
+    type: custom
+    power:
+      source: js
+      vm: shared
+      script: state.loadpoints[0].chargepower;
+
+chargers:
+  - name: charger_1
+    type: custom
+    enable:
+      source: js
+      vm: shared
+      script: |
+        var lp = state.loadpoints[0];
+        lp.enabled = enable;
+        enable;
+      out:
+        - name: enable
+          type: bool
+          config:
+            source: js
+            vm: shared
+            script: |
+              if (enable) lp.chargepower = lp.maxcurrent * 230 * lp.phases; else lp.chargepower = 0;
+    enabled:
+      source: js
+      vm: shared
+      script: |
+        state.loadpoints[0].enabled;
+    status:
+      source: js
+      vm: shared
+      script: |
+        if (state.loadpoints[0].enabled) "C"; else "B";
+    maxcurrent:
+      source: js
+      vm: shared
+      script: |
+        var lp = state.loadpoints[0];
+        lp.maxcurrent = maxcurrent;
+        if (lp.enabled) lp.chargepower = lp.maxcurrent * 230 * lp.phases; else lp.chargepower = 0;
+
+  - name: charger_2
+    type: sgready
+    features: [heating, integrateddevice, continuous, switchdevice]
+    setmode:
+      source: js
+      vm: shared
+      script: |
+        state.heatpump.mode = mode;
+        mode;
+    getmode:
+      source: js
+      vm: shared
+      script: state.heatpump.mode;
+    power:
+      source: js
+      vm: shared
+      script: |
+        var hp = state.heatpump;
+        hp.power = hp.mode === 3 ? 2800 + 300 * Math.random() : 450 + 250 * Math.random();
+        hp.power;
+    temp:
+      source: js
+      vm: shared
+      script: |
+        var hp = state.heatpump;
+        if (hp.mode === 3) hp.temp += 0.2; else hp.temp -= 0.05;
+        if (hp.temp > 60) hp.temp = 60;
+        if (hp.temp < 38) hp.temp = 38;
+        hp.temp;
+    limittemp:
+      source: const
+      value: 60
+
+vehicles:
+  - name: vehicle_1
+    title: {{FAHRZEUG}}
+    type: custom
+    soc:
+      source: js
+      vm: shared
+      script: |
+        var lp = state.loadpoints[0];
+        if (lp.chargepower > 0) lp.vehicleSoc += 0.05;
+        if (lp.vehicleSoc > 80) lp.vehicleSoc = 35;
+        lp.vehicleSoc;
+    range:
+      source: js
+      vm: shared
+      script: |
+        var lp = state.loadpoints[0];
+        ({{AUTO_KWH}} * 6 * lp.vehicleSoc) / 100;
+    capacity: {{AUTO_KWH}}
+
+site:
+  title: {{HAUS}}
+  meters:
+    grid: grid
+    pv: pv
+    battery: battery
+
+loadpoints:
+  - title: {{LADEPUNKT}}
+    charger: charger_1
+    mode: pv
+    meter: meter_charger_1
+    vehicle: vehicle_1
+  - title: {{WAERMEPUMPE}}
+    charger: charger_2
+    mode: pv
+    ui:
+      minTemp: 35
+      maxTemp: 60
+
+tariffs:
+  currency: EUR
+  grid:
+    type: fixed
+    price: {{PREIS_NETZ}} # EUR/kWh wie der Stromvertrag des Hauses
+  feedin:
+    type: fixed
+    price: {{PREIS_EINSPEISUNG}} # EUR/kWh
+  solar:
+    type: template
+    template: demo-solar-forecast
+    kwp: {{PV_KWP}}
+    sunrise: 8
+    sunset: 16
+  co2:
+    type: template
+    template: demo-co2-forecast
+    base: 350
+  temperature:
+    type: template
+    template: demo-temperature-forecast

@@ -1,0 +1,108 @@
+# Demohaus unter Linux (x86_64 und arm64): aufbauen, prüfen, rückstandslos abbauen.
+# Läuft bei jedem Push und Pull Request; von Hand mit einem anderen Stand der Daten (App-Repo), z. B. vor einem
+# Release, solange die Daten des Demohaushalts noch nicht im veröffentlichten Tag stehen.
+name: Demohaus
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      app_ref:
+        description: 'Stand des App-Repos für die Daten (leer = DATEN_REF aus versions.env mit Prüfsummen)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demohaus-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  werkzeug:
+    name: Skript, Tests, Digests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: shellcheck
+        run: shellcheck demohaus werkzeug/*.sh
+      - name: Tests des Einrichters (node --test)
+        run: node --test test/
+      - name: Digests in versions.env passen zu den Tags (amd64 und arm64)
+        run: node werkzeug/digests.mjs --pruefen
+
+  haus:
+    name: Demohaus auf ${{ matrix.runner }}
+    needs: werkzeug
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Daten aus einem Stand des App-Repos (nur von Hand)
+        if: github.event_name == 'workflow_dispatch' && inputs.app_ref != ''
+        uses: actions/checkout@v7
+        with:
+          repository: Bingerminger/energietracker
+          ref: ${{ inputs.app_ref }}
+          path: app
+          sparse-checkout: |
+            demo-data/demohaus
+            demo-data/translations.json
+            tools/demohaus.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: ./demohaus up
+        run: |
+          if [ -d app ]; then export DEMOHAUS_QUELLE="$PWD/app"; fi
+          start=$SECONDS
+          ./demohaus up
+          echo "Aufbau: $((SECONDS - start)) s" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: ./demohaus check
+        run: ./demohaus check
+
+      - name: Speicher und Platz
+        if: always()
+        run: |
+          {
+            echo '### Speicher je Container'
+            echo '```'
+            docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
+            echo '```'
+            echo '### Images'
+            echo '```'
+            docker images --format 'table {{.Repository}}:{{.Tag}}\t{{.Size}}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Protokolle (bei Fehler)
+        if: failure()
+        run: |
+          docker compose -p energietracker-demo --env-file versions.env --env-file .env logs --no-color --tail 200 || true
+
+      - name: ./demohaus down --alles
+        if: always()
+        run: ./demohaus down --alles
+
+      - name: nichts übrig
+        run: |
+          set -e
+          f=label=com.docker.compose.project=energietracker-demo
+          test -z "$(docker ps -aq --filter "$f")"
+          test -z "$(docker volume ls -q --filter "$f")"
+          test -z "$(docker network ls -q --filter "$f")"
+          test -z "$(docker images -q 'energietracker-demo/*')"
+          test ! -e .env
+          echo "rückstandslos"

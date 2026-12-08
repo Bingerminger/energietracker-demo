@@ -1,0 +1,10 @@
+# Dateien des Demohaushalts aus dem App-Repo (Bingerminger/energietracker) zum Stand DATEN_REF in versions.env.
+# Format wie sha256sum: <sha256>  <Pfad im App-Repo>. „-“ = Prüfsumme noch offen (dann lädt das Demohaus nur
+# über DEMOHAUS_QUELLE aus einem lokalen Checkout). Neu schreiben: werkzeug/daten-pruefsummen.sh <App-Checkout>
+ce55a3a73b404aa0c9201b8b2edd21341819eb2002285e3ca3c585b88aac570e  demo-data/demohaus/energietracker.json
+d12cd073bb11c47cd73bf7b18e46e45ae113ba0e47c0498205bbf3353c77d63f  demo-data/demohaus/homeassistant.json
+4106cf257168f77e50588bdb2daef4991ec90993a771f8610a7b8ee291c04d31  demo-data/demohaus/evcc.json
+f2463a63740e7bb67a7cffbd7e15f34b926d98d0f6b3dd6611f48dcee83c0ab8  demo-data/demohaus/truth.json
+e123cd0f80772ef5b3cfb03dd4d03f32f2898ec76e13b5e0579967003ecefdb4  demo-data/demohaus/viertelstunden.json
+e2a0640bcd61cf725ef06eac5e157824f1c8794eb363c2605dcf56552de14a5d  demo-data/translations.json
+7076144f444562844d2f127393e260f6d0b7d3a120f5d108e1814b7e41aea16d  tools/demohaus.mjs
