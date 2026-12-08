@@ -24,7 +24,7 @@
       {
        "type": "tile",
        "entity": "sensor.ENERGIETRACKER_NEXT_ITEM_DUE",
-       "name": "Nächster Punkt fällig"
+       "name": "Fällig am"
       },
       {
        "type": "tile",
@@ -51,7 +51,7 @@
       {
        "type": "tile",
        "entity": "sensor.ENERGIETRACKER_NEXT_APPOINTMENT_ON",
-       "name": "Nächster Termin am"
+       "name": "Termin am"
       },
       {
        "type": "markdown",
@@ -75,12 +75,12 @@
       {
        "type": "tile",
        "entity": "sensor.ELECTRICITY_CONSUMPTION_THIS_YEAR",
-       "name": "Seit Jahresbeginn"
+       "name": "Dieses Jahr"
       },
       {
        "type": "tile",
        "entity": "sensor.ELECTRICITY_FORECAST_12_MONTHS",
-       "name": "Nächste 12 Monate"
+       "name": "Prognose"
       },
       {
        "type": "gauge",
@@ -122,12 +122,12 @@
       {
        "type": "tile",
        "entity": "sensor.GAS_CONSUMPTION_THIS_YEAR",
-       "name": "Seit Jahresbeginn"
+       "name": "Dieses Jahr"
       },
       {
        "type": "tile",
        "entity": "sensor.GAS_FORECAST_12_MONTHS",
-       "name": "Nächste 12 Monate"
+       "name": "Prognose"
       },
       {
        "type": "gauge",
@@ -169,12 +169,12 @@
       {
        "type": "tile",
        "entity": "sensor.WATER_CONSUMPTION_THIS_YEAR",
-       "name": "Seit Jahresbeginn"
+       "name": "Dieses Jahr"
       },
       {
        "type": "tile",
        "entity": "sensor.WATER_FORECAST_12_MONTHS",
-       "name": "Nächste 12 Monate"
+       "name": "Prognose"
       },
       {
        "type": "gauge",
@@ -216,12 +216,12 @@
       {
        "type": "tile",
        "entity": "sensor.DISTRICT_HEATING_CONSUMPTION_THIS_YEAR",
-       "name": "Seit Jahresbeginn"
+       "name": "Dieses Jahr"
       },
       {
        "type": "tile",
        "entity": "sensor.DISTRICT_HEATING_FORECAST_12_MONTHS",
-       "name": "Nächste 12 Monate"
+       "name": "Prognose"
       },
       {
        "type": "gauge",
@@ -275,12 +275,12 @@
       {
        "type": "tile",
        "entity": "sensor.HEATING_OIL_CONSUMPTION_THIS_YEAR",
-       "name": "Seit Jahresbeginn"
+       "name": "Dieses Jahr"
       },
       {
        "type": "tile",
        "entity": "sensor.HEATING_OIL_DAYS_SINCE_READING",
-       "name": "Tage seit Ablesung"
+       "name": "Seit Ablesung"
       }
      ]
     },
@@ -312,12 +312,12 @@
       {
        "type": "tile",
        "entity": "sensor.PELLETS_CONSUMPTION_THIS_YEAR",
-       "name": "Seit Jahresbeginn"
+       "name": "Dieses Jahr"
       },
       {
        "type": "tile",
        "entity": "sensor.PELLETS_DAYS_SINCE_READING",
-       "name": "Tage seit Ablesung"
+       "name": "Seit Ablesung"
       }
      ]
     },
@@ -337,12 +337,12 @@
       {
        "type": "tile",
        "entity": "sensor.PV_FEED_IN_CONSUMPTION_THIS_YEAR",
-       "name": "Eingespeist seit Jahresbeginn"
+       "name": "Eingespeist"
       },
       {
        "type": "tile",
        "entity": "sensor.PV_FEED_IN_FORECAST_12_MONTHS",
-       "name": "Nächste 12 Monate"
+       "name": "Prognose"
       },
       {
        "type": "tile",
@@ -374,12 +374,12 @@
       {
        "type": "tile",
        "entity": "sensor.PV_GENERATION_CONSUMPTION_THIS_YEAR",
-       "name": "Erzeugt seit Jahresbeginn"
+       "name": "Erzeugt"
       },
       {
        "type": "tile",
        "entity": "sensor.PV_GENERATION_FORECAST_12_MONTHS",
-       "name": "Nächste 12 Monate"
+       "name": "Prognose"
       },
       {
        "type": "gauge",
@@ -406,12 +406,12 @@
       {
        "type": "tile",
        "entity": "sensor.HEAT_CONSUMPTION_THIS_YEAR",
-       "name": "Seit Jahresbeginn"
+       "name": "Dieses Jahr"
       },
       {
        "type": "tile",
        "entity": "sensor.HEAT_FORECAST_12_MONTHS",
-       "name": "Nächste 12 Monate"
+       "name": "Prognose"
       },
       {
        "type": "gauge",
