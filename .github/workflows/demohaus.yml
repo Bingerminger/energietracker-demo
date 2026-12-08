@@ -34,7 +34,7 @@ jobs:
       - name: shellcheck
         run: shellcheck demohaus werkzeug/*.sh
       - name: Tests des Einrichters (node --test)
-        run: node --test test/
+        run: node --test test/*.test.mjs
       - name: Digests in versions.env passen zu den Tags (amd64 und arm64)
         run: node werkzeug/digests.mjs --pruefen
 
