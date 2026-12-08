@@ -18,6 +18,8 @@ test('Beide Sprachen: Umschalter oben, gleich viele Abschnitte in derselben Reih
     assert.deepEqual(ueberschriften(EN).map((z) => z.split(' ')[0]), ueberschriften(DE).map((z) => z.split(' ')[0]));
     assert.ok(ueberschriften(DE).includes('## Energietracker im Zusammenspiel'));
     assert.ok(ueberschriften(EN).includes('## Energietracker, all together'));
+    assert.ok(ueberschriften(DE).includes('## Was geprüft wird'));
+    assert.ok(ueberschriften(EN).includes('## What is checked'));
 });
 
 test('Alle Befehle und Optionen in beiden Sprachen, der Film-Schalter unter „Für Bilder und Filme“', () => {

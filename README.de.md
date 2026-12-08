@@ -118,6 +118,18 @@ Andere Ports: `DEMOHAUS_PORT_HA`, `DEMOHAUS_PORT_ET`, `DEMOHAUS_PORT_EVCC`, `DEM
   nichts startet nach einem Neustart von Docker von selbst.
 - **Keine Daten von dir:** Das Haus verbindet sich nie mit deinem Home Assistant, deinem evcc oder anderen Geräten.
 
+## Was geprüft wird
+
+**`up` endet mit einer Prüfung, `./demohaus check` wiederholt sie** (wenige Sekunden). Grün nur, wenn alles stimmt:
+
+| Teil | Geprüft |
+|---|---|
+| **Energietracker** | die Version des Release, die Zähler des Haushalts, evcc-Adresse und Wetterabgleich eingestellt |
+| **Home Assistant** | Integration geladen, ihre Sensoren gleich dem Energietracker, keine Integration, die Internet braucht, Analytics aus, Startseite aus der Vorlage in der Sprache des Hauses mit allen Platzhaltern ersetzt, Energietracker in der Seitenleiste, Energie-Dashboard ohne Befund |
+| **evcc** | die Ladevorgänge des Haushalts, die Live-Anzeige; mit `--film` die Sonne |
+| **Die Zahlen** | der Abgleich der drei Fassungen des Haushalts (Tabelle oben), durch `tools/demohaus.mjs` des Energietrackers, dieselbe Quelle wie die Daten |
+| **Netz** | Home Assistant und evcc erreichen den Energietracker, github.com aber nicht |
+
 ## Versionen
 
 **Das Demohaus trägt die Nummer des Energietracker-Release,** für das es gebaut ist. [`versions.env`](versions.env)

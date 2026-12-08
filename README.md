@@ -118,6 +118,18 @@ Other ports: `DEMOHAUS_PORT_HA`, `DEMOHAUS_PORT_ET`, `DEMOHAUS_PORT_EVCC`, `DEMO
   nothing restarts by itself after a restart of Docker.
 - **No data of yours:** the house never connects to your Home Assistant, your evcc or other devices.
 
+## What is checked
+
+**`up` ends with a check, `./demohaus check` repeats it** (a few seconds). Green only if all of it holds:
+
+| Part | Checked |
+|---|---|
+| **Energietracker** | the version of the release, the meters of the household, evcc address and weather sync set |
+| **Home Assistant** | integration loaded, its sensors equal Energietracker, no integration that needs the internet, analytics off, start page from the template in the language of the house with every placeholder replaced, Energietracker in the sidebar, energy dashboard without findings |
+| **evcc** | the charging sessions of the household, the live view; with `--film` the sunshine |
+| **The figures** | the comparison of the three versions of the household (table above), run by `tools/demohaus.mjs` of Energietracker, the same source as the data |
+| **Network** | Home Assistant and evcc reach Energietracker but not github.com |
+
 ## Versions
 
 **The demo house carries the number of the Energietracker release** it was built for. [`versions.env`](versions.env)
