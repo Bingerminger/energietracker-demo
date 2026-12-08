@@ -153,7 +153,7 @@ env_schreiben() {
         printf '# Demohaus: Zugänge und Einstellungen (von ./demohaus up geschrieben, nicht einchecken)\n'
         printf 'DEMOHAUS_BIND=%s\nDEMOHAUS_HOST=%s\n' "$bind" "$host"
         printf 'DEMOHAUS_PORT_HA=%s\nDEMOHAUS_PORT_ET=%s\nDEMOHAUS_PORT_EVCC=%s\nDEMOHAUS_PORT_KI=%s\n' "$PORT_HA" "$PORT_ET" "$PORT_EVCC" "$PORT_KI"
-        printf 'DEMOHAUS_SPRACHE=%s\nDEMOHAUS_KI=%s\nDEMOHAUS_LAN=%s\n' "$SPRACHE" "$KI" "$LAN"
+        printf 'DEMOHAUS_SPRACHE=%s\nDEMOHAUS_KI=%s\nDEMOHAUS_LAN=%s\nDEMOHAUS_FILM=%s\n' "$SPRACHE" "$KI" "$LAN" "$FILM"
         printf 'DEMOHAUS_FRAME_ANCESTORS=%s\n' "$anc"
         [ "$SPRACHE" = en ] && printf 'DEMOHAUS_KI_LOCALE=en-US\n'
         printf 'HA_BENUTZER=demo\nHA_PASSWORT=%s\nEVCC_PASSWORT=%s\nET_PASSWORT=%s\n' "$ha_pw" "$evcc_pw" "$et_pw"
@@ -180,12 +180,15 @@ zugang_zeigen() {
     if [ "$(wert "$ENVDATEI" DEMOHAUS_KI)" = 1 ]; then
         say "  Open WebUI       http://$host:$(wert "$ENVDATEI" DEMOHAUS_PORT_KI)   (Ollama des Rechners, Werkzeug „energietracker“)"
     fi
+    if [ "$(wert "$ENVDATEI" DEMOHAUS_FILM)" = 1 ]; then
+        say "  Film             evcc zeigt einen klaren Mittag, das Auto lädt mit Sonne (zurück zur Uhrzeit: ./demohaus up)"
+    fi
     say "  Zugänge stehen nur in $ENVDATEI (Rechte 600) und gelten nur für dieses Demohaus."
 }
 
 # ── Befehle ─────────────────────────────────────────────────────────────────
 cmd_up() {
-    local quelle schluessel werkzeug
+    local quelle schluessel werkzeug vorlage vorlage_lokal
     say "Demohaus $(wert "$DIR/versions.env" DEMOHAUS_VERSION): Energietracker $(wert "$DIR/versions.env" ET_VERSION), Home Assistant $(wert "$DIR/versions.env" HA_VERSION), Integration $(wert "$DIR/versions.env" INTEGRATION_VERSION), evcc $(wert "$DIR/versions.env" EVCC_VERSION)"
     if [ "$LAN" = 1 ] && [ "$KI" = 1 ]; then
         fail "--ki geht nur ohne --lan (Open WebUI läuft im Demohaus ohne eigene Anmeldung)."
@@ -229,7 +232,20 @@ cmd_up() {
         COPYFILE_DISABLE=1 tar -C "$quelle" -cf - "$@" | dcr --profile werkzeug run --rm -T einrichter quelle-laden \
             || fail "Daten aus $quelle nicht übernommen."
     fi
-    dcr --profile werkzeug run --rm einrichter vorbereiten || fail "Vorbereitung fehlgeschlagen (siehe oben). Erneut: ./demohaus up · Aufräumen: ./demohaus down --alles"
+    # Dashboard-Vorlagen aus einem lokalen Checkout der Integration (nur Entwicklung, gilt nur für diesen Lauf;
+    # ohne die Variable lädt der Einrichter sie zum Commit DASHBOARD_REF von GitHub und prüft die Prüfsumme)
+    vorlage=${DEMOHAUS_QUELLE_INTEGRATION:-}
+    vorlage_lokal=0
+    if [ -n "$vorlage" ]; then
+        [ -f "$vorlage/examples/dashboard.yaml" ] && [ -f "$vorlage/examples/dashboard.de.yaml" ] \
+            || fail "DEMOHAUS_QUELLE_INTEGRATION=$vorlage: examples/dashboard.yaml und examples/dashboard.de.yaml fehlen."
+        info "Dashboard-Vorlagen aus dem lokalen Checkout $vorlage (Entwicklung)"
+        COPYFILE_DISABLE=1 tar -C "$vorlage" -cf - examples/dashboard.yaml examples/dashboard.de.yaml \
+            | dcr --profile werkzeug run --rm -T einrichter vorlage-laden || fail "Vorlagen aus $vorlage nicht übernommen."
+        vorlage_lokal=1
+    fi
+    dcr --profile werkzeug run --rm -e DEMOHAUS_VORLAGE_LOKAL="$vorlage_lokal" einrichter vorbereiten \
+        || fail "Vorbereitung fehlgeschlagen (siehe oben). Erneut: ./demohaus up · Aufräumen: ./demohaus down --alles"
 
     say ""
     say "== Dienste starten"
@@ -343,8 +359,12 @@ cmd_down() {
 BEFEHL=${1:-}
 [ "$#" -gt 0 ] && shift
 KI=0; LAN=0; ALLES=0; SPRACHE=de; BIND_LAN=0
+# Für Bilder und Filme (README „Für Bilder und Filme“, bewusst nicht in der Hilfe): up --film oder DEMOHAUS_FILM=1
+# zeigt in evcc einen klaren Mittag, unabhängig von der Uhrzeit. Gilt bis zum nächsten up ohne den Schalter.
+case "${DEMOHAUS_FILM:-0}" in 1|true|ja|yes|on) FILM=1 ;; *) FILM=0 ;; esac
 while [ "$#" -gt 0 ]; do
     case "$1" in
+        --film) FILM=1 ;;
         --ki) KI=1 ;;
         --lan) LAN=1 ;;
         --alles) ALLES=1 ;;
@@ -365,6 +385,9 @@ for p in "$PORT_HA" "$PORT_ET" "$PORT_EVCC" "$PORT_KI"; do
 done
 PRUEFUNG=""
 if docker compose --progress quiet version >/dev/null 2>&1; then LEISE=1; fi
+# Compose nimmt eine Variable der Umgebung vor .env: Außer bei up gilt der Schalter, mit dem das Haus aufgebaut ist
+if [ "$BEFEHL" != up ]; then FILM=$(wert "$ENVDATEI" DEMOHAUS_FILM); FILM=${FILM:-0}; fi
+export DEMOHAUS_FILM=$FILM
 
 case "$BEFEHL" in
     up) cmd_up ;;

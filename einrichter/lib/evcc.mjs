@@ -15,10 +15,14 @@ export const SESSIONS_DDL = readFileSync(new URL('sessions.sql', HIER), 'utf8').
 const json = (s) => JSON.stringify(String(s));
 const zahl = (x, standard) => (Number.isFinite(Number(x)) && Number(x) > 0 ? Number(x) : standard);
 
-/** evcc.yaml aus der Vorlage; `haus` aus den Daten des Haushalts (Namen, Leistung). */
-export function evccYaml(haus, sprache) {
+/**
+ * evcc.yaml aus der Vorlage; `haus` aus den Daten des Haushalts (Namen, Leistung). `film` (./demohaus up --film):
+ * Sonne wie an einem klaren Mittag statt nach der Uhrzeit.
+ */
+export function evccYaml(haus, sprache, film = false) {
     const en = sprache === 'en';
     const werte = {
+        FILM: film ? 'true' : 'false',
         HAUS: json(haus.titel ?? (en ? 'Demo house' : 'Demohaus')),
         LADEPUNKT: json(haus.ladepunkt ?? 'Garage'),
         FAHRZEUG: json(haus.fahrzeug ?? (en ? 'Company car' : 'Dienstwagen')),
@@ -79,9 +83,9 @@ export function evccDatenbank(datei, sitzungen) {
     return { neu: true, anzahl: sitzungen.length };
 }
 
-export function evccKonfiguration(ordner, haus, sprache) {
+export function evccKonfiguration(ordner, haus, sprache, film = false) {
     const ziel = join(ordner, 'evcc.yaml');
-    const text = evccYaml(haus, sprache);
+    const text = evccYaml(haus, sprache, film);
     const alt = existsSync(ziel) ? readFileSync(ziel, 'utf8') : null;
     if (alt === text) return false;
     writeFileSync(ziel, text);

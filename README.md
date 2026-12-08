@@ -20,6 +20,12 @@ Assistant, nur mit Docker.
 Optionen für `up`: `--sprache en` (Haushalt und Oberflächen auf Englisch), `--ki` (Open WebUI am Ollama deines
 Rechners, mit dem Werkzeug „energietracker“), `--lan` (im Heimnetz erreichbar, mit Warnung).
 
+### Für Bilder und Filme
+
+`./demohaus up --film` (oder `DEMOHAUS_FILM=1 ./demohaus up`): **evcc zeigt einen klaren Mittag**, unabhängig von
+der Uhrzeit deines Rechners. Die PV liefert rund 6 kW, das E-Auto lädt mit Sonne. Ohne den Schalter folgt die Sonne
+in evcc der Uhrzeit (nachts lädt das Auto nicht); ein `./demohaus up` ohne `--film` schaltet zurück.
+
 **Voraussetzungen:** Docker mit Compose v2 auf Linux (x86_64 oder arm64, auch Raspberry Pi OS 64 bit) oder macOS
 (Docker Desktop, OrbStack), rund 1 GB Arbeitsspeicher für die Container und 5 GB Platz für die Images.
 

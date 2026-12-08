@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { runInNewContext } from 'node:vm';
 import { evccDatenbank, evccYaml, evccZeit } from '../einrichter/lib/evcc.mjs';
 import { zipNamen } from '../einrichter/lib/daten.mjs';
 
@@ -21,6 +22,39 @@ test('evcc.yaml: alle Platzhalter gefüllt, Namen als YAML-Zeichenketten', () =>
     assert.match(y, /title: "Dienstwagen \\"neu\\""/);
     assert.match(y, /title: "Wärmepumpe"/);
     assert.match(evccYaml({}, 'en'), /title: "Demo house"/);
+});
+
+/** sonne() aus dem gemeinsamen Skript der evcc.yaml, ausgeführt zu einer festen Ortszeit des Rechners. */
+function sonneUm(yaml, jahr, monat, tag, stunde, minute = 0) {
+    const skript = yaml.split('\njavascript:\n')[1].split('\nmeters:\n')[0].split('    script: |\n')[1]
+        .split('\n').map((z) => z.slice(6)).join('\n');
+    const fest = new Date(jahr, monat - 1, tag, stunde, minute).getTime();
+    class Uhr extends Date { constructor(...a) { super(...(a.length ? a : [fest])); } }
+    return runInNewContext(`${skript}\nsonne();`, { Date: Uhr, Math });
+}
+
+test('Sonne nach der Uhrzeit: nachts 0, an einem Dezembermittag wenig, im Juni viel', () => {
+    const y = evccYaml({ pv_kwp: 9.8 }, 'de');
+    assert.match(y, /var film = false;/);
+    assert.equal(sonneUm(y, 2026, 12, 8, 0, 30), 0);
+    assert.equal(sonneUm(y, 2026, 12, 8, 20), 0);
+    const dezember = sonneUm(y, 2026, 12, 8, 12, 30);
+    assert.ok(dezember > 2000 && dezember < 3000, `Dezembermittag ${dezember}`);
+    assert.ok(sonneUm(y, 2026, 6, 21, 13) > 6000);
+});
+
+test('Film-Schalter: klarer Mittag zu jeder Uhrzeit und Jahreszeit, ruhig (rund 62 % der Spitzenleistung)', () => {
+    const y = evccYaml({ pv_kwp: 9.8 }, 'de', true);
+    assert.match(y, /var film = true;/);
+    for (const [m, t, h] of [[12, 8, 0], [12, 8, 12], [12, 8, 21], [6, 21, 3], [3, 1, 18]]) {
+        const w = sonneUm(y, 2026, m, t, h);
+        assert.ok(w >= 9800 * 0.62 * 0.97 && w <= 9800 * 0.62, `${t}.${m}. ${h} Uhr: ${w}`);
+    }
+    // ohne den Schalter bleibt alles wie vorher: die Konfiguration unterscheidet sich nur in dieser Zeile
+    const ohne = evccYaml({ pv_kwp: 9.8 }, 'de').split('\n');
+    const mit = y.split('\n');
+    assert.equal(mit.length, ohne.length);
+    assert.deepEqual(mit.filter((z, i) => z !== ohne[i]), ['      var film = true;']);
 });
 
 test('Datenbank: Tabelle sessions wie evcc 0.319, Zeilen vollständig, zweiter Aufruf lässt sie stehen', () => {

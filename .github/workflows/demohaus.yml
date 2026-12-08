@@ -13,6 +13,10 @@ on:
         description: 'Stand des App-Repos für die Daten (leer = DATEN_REF aus versions.env mit Prüfsummen)'
         required: false
         default: ''
+      integration_ref:
+        description: 'Stand des Integrations-Repos für die Dashboard-Vorlagen (leer = DASHBOARD_REF aus versions.env mit Prüfsummen)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -63,9 +67,21 @@ jobs:
             tools/demohaus.mjs
           sparse-checkout-cone-mode: false
 
+      - name: Dashboard-Vorlagen aus einem Stand des Integrations-Repos (nur von Hand)
+        if: github.event_name == 'workflow_dispatch' && inputs.integration_ref != ''
+        uses: actions/checkout@v7
+        with:
+          repository: Bingerminger/energietracker-integration
+          ref: ${{ inputs.integration_ref }}
+          path: integration
+          sparse-checkout: |
+            examples
+          sparse-checkout-cone-mode: false
+
       - name: ./demohaus up
         run: |
           if [ -d app ]; then export DEMOHAUS_QUELLE="$PWD/app"; fi
+          if [ -d integration ]; then export DEMOHAUS_QUELLE_INTEGRATION="$PWD/integration"; fi
           start=$SECONDS
           ./demohaus up
           echo "Aufbau: $((SECONDS - start)) s" >> "$GITHUB_STEP_SUMMARY"

@@ -27,8 +27,12 @@ javascript:
         heatpump: { mode: 2, power: 0, temp: 48 }
       };
       // Sonne nach der Uhrzeit des Hauses (TZ des Containers): Sinusbogen zwischen Auf- und Untergang, im Winter
-      // flacher und kürzer als im Sommer; dazu ein wenig Wolkenrauschen
+      // flacher und kürzer als im Sommer; dazu ein wenig Wolkenrauschen.
+      // Film (./demohaus up --film, für Bilder und Filme): immer ein klarer Mittag mit rund 62 % der Spitzenleistung,
+      // ruhig und unabhängig von Uhrzeit und Jahreszeit, damit das Auto sichtbar mit Sonne lädt
+      var film = {{FILM}};
       function sonne() {
+        if (film) return {{PV_KWP}} * 1000 * 0.62 * (0.97 + 0.03 * Math.random());
         var d = new Date();
         var h = d.getHours() + d.getMinutes() / 60;
         var tag = (d.getMonth() * 30.4 + d.getDate() - 172) / 365 * 2 * Math.PI;

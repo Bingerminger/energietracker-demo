@@ -2,8 +2,11 @@
 // Einrichter des Demohauses (Node 24, ohne Pakete). Läuft im Container, nie auf dem Rechner selbst.
 //
 //   quelle-laden   Daten aus einem lokalen Checkout übernehmen (tar auf stdin, nur Entwicklung: DEMOHAUS_QUELLE)
+//   vorlage-laden  Dashboard-Vorlagen aus einem lokalen Checkout der Integration (tar auf stdin, nur Entwicklung:
+//                  DEMOHAUS_QUELLE_INTEGRATION; gilt nur für das folgende `vorbereiten` mit DEMOHAUS_VORLAGE_LOKAL=1)
 //   vorbereiten    vor dem Start der Dienste: Daten holen und prüfen, auf heute ausrichten, Integration in die
-//                  Konfiguration von Home Assistant legen, evcc-Konfiguration und Datenbank mit den Ladevorgängen
+//                  Konfiguration von Home Assistant legen, Dashboard-Vorlage in der Sprache des Hauses holen und
+//                  prüfen, evcc-Konfiguration und Datenbank mit den Ladevorgängen
 //   einrichten     bei laufenden Diensten, wie ein Nutzer über die Schnittstellen: Energietracker (Sicherung,
 //                  Wetter, evcc, Schlüssel), Home Assistant (Ersteinrichtung, Integration, Statistik, Energie,
 //                  Dashboards, Seitenleiste), evcc (Administratorpasswort)
@@ -18,8 +21,8 @@ import { join } from 'node:path';
 import { HaWs, api, bericht, haAnmelden, haEinrichten, http, isObj, sensorAbweichungen, sleep, warten } from './lib/basis.mjs';
 import { dashboardAusVorlage, webseite } from './lib/dashboard.mjs';
 import {
-    DATEN, QUELLE, ZUSTAND, ausrichten, dashboardVorlage, etDaten, evccDaten, geheim, haDaten, integrationInstallieren,
-    integrationVersion, quelleVergleichen, quelleVonGithub, stand, standSetzen,
+    DATEN, QUELLE, VORLAGE_LOKAL, ZUSTAND, ausrichten, dashboardVorlage, etDaten, evccDaten, geheim, haDaten,
+    integrationInstallieren, integrationVersion, quelleVergleichen, quelleVonGithub, stand, standSetzen, vorlageHolen,
 } from './lib/daten.mjs';
 import { evccDatenbank, evccKonfiguration, evccPasswort } from './lib/evcc.mjs';
 import { kostenStatistiken } from './lib/kosten.mjs';
@@ -41,6 +44,8 @@ const BROWSER = {
 };
 const HA_BENUTZER = { name: 'Demo', username: E.HA_BENUTZER || 'demo', password: E.HA_PASSWORT || '', language: SPRACHE };
 const MIT_KI = E.DEMOHAUS_KI === '1';
+// ./demohaus up --film (für Bilder und Filme): evcc zeigt einen klaren Mittag, das Auto lädt mit Sonne
+const FILM = E.DEMOHAUS_FILM === '1';
 const INTEGRATION_ORDNER = '/ha/custom_components/energietracker';
 const ONBOARDING_EXTRA = ['google_translate', 'met', 'radio_browser'];   // legt Home Assistant beim Schritt core_config an
 const DASH_APP = 'energietracker-app';   // Webseiten-Dashboard mit der App
@@ -63,6 +68,15 @@ function quelleLaden() {
     execFileSync('tar', ['-x', '-f', '-', '-C', QUELLE], { stdio: ['inherit', 'inherit', 'inherit'] });
     standSetzen({ quelle: { modus: 'lokal', zeit: new Date().toISOString() } });
     for (const d of quelleVergleichen()) say(`  ${d.zustand === 'fehlt' ? '✗' : '·'} ${d.pfad}: ${d.zustand}`);
+    return 0;
+}
+
+// ── vorlage-laden ───────────────────────────────────────────────────────────
+/** Dashboard-Vorlagen aus einem lokalen Checkout der Integration (tar auf stdin, DEMOHAUS_QUELLE_INTEGRATION). */
+function vorlageLaden() {
+    rmSync(VORLAGE_LOKAL, { recursive: true, force: true });
+    mkdirSync(VORLAGE_LOKAL, { recursive: true });
+    execFileSync('tar', ['-x', '-f', '-', '-C', VORLAGE_LOKAL], { stdio: ['inherit', 'inherit', 'inherit'] });
     return 0;
 }
 
@@ -111,11 +125,21 @@ async function vorbereiten() {
         check(`Integration ${r.version} aus dem Release-ZIP (Prüfsumme stimmt, ${r.dateien} Einträge)${v ? `, ersetzt ${v}` : ''}`, true);
     });
 
+    await abschnitt('Dashboard-Vorlage der Integration', async () => {
+        const lokal = E.DEMOHAUS_VORLAGE_LOKAL === '1';
+        const v = await vorlageHolen(stand().daten?.sprache ?? SPRACHE, { ref: E.DASHBOARD_REF, lokal });
+        if (lokal) {
+            check(`examples/${v.datei} aus dem lokalen Checkout (DEMOHAUS_QUELLE_INTEGRATION)`, true);
+            if (!v.gleich) hinweis(`examples/${v.datei} weicht von der Prüfsumme in versions.env ab (Entwicklung; ein Release prüft streng)`);
+        } else check(`examples/${v.datei} zum Stand ${String(E.DASHBOARD_REF).slice(0, 7)} geladen, Prüfsumme stimmt`, true);
+    });
+
     await abschnitt('evcc', async () => {
         if (!existsSync(join(DATEN, 'evcc.json'))) { check('Ladevorgänge vorhanden', false, 'evcc.json fehlt'); return; }
         const { sitzungen, haus } = evccDaten();
-        const neu = evccKonfiguration('/evcc', haus, SPRACHE);
+        const neu = evccKonfiguration('/evcc', haus, SPRACHE, FILM);
         check(`Konfiguration (Ladepunkt „${haus.ladepunkt}“, Fahrzeug „${haus.fahrzeug}“)${neu ? '' : ' unverändert'}`, true);
+        if (FILM) hinweis('Film: evcc zeigt einen klaren Mittag, unabhängig von der Uhrzeit (das Auto lädt mit Sonne)');
         const db = evccDatenbank('/evcc/evcc.db', sitzungen);
         check(db.neu ? `Datenbank mit ${db.anzahl} Ladevorgängen angelegt` : 'Datenbank schon da (evcc schreibt selbst weiter)', true);
         if (db.neu) standSetzen({ evcc: { sitzungen: db.anzahl } });
@@ -276,14 +300,14 @@ async function einrichten() {
             await ws.call({ type: 'lovelace/dashboards/create', url_path, title, icon, show_in_sidebar: true, require_admin: false, mode: 'storage' });
         };
         try {
-            const vorlage = parseYaml(await dashboardVorlage(E.INTEGRATION_VERSION));
-            const d = dashboardAusVorlage(vorlage, summary, eintraege);
+            const v = dashboardVorlage(SPRACHE);
+            const d = dashboardAusVorlage(parseYaml(v.text), summary, eintraege);
             await anlegen(DASH_HAUS, EN ? 'Demo house' : 'Demohaus', 'mdi:view-dashboard-outline');
             await ws.call({ type: 'lovelace/config/save', url_path: DASH_HAUS, config: d.config });
             // Startseite für alle Benutzer (sonst öffnet Home Assistant 2026.12 sein neues „Übersicht“-Dashboard)
             const core = await ws.call({ type: 'frontend/get_system_data', key: 'core' }).catch(() => null);
             await ws.call({ type: 'frontend/set_system_data', key: 'core', value: { ...(isObj(core?.value) ? core.value : {}), default_panel: DASH_HAUS } });
-            check(`Dashboard „${EN ? 'Demo house' : 'Demohaus'}“ aus examples/dashboard.yaml ${E.INTEGRATION_VERSION} als Startseite `
+            check(`Dashboard „${EN ? 'Demo house' : 'Demohaus'}“ aus examples/${v.datei} der Integration als Startseite `
                 + `(${d.weg} Abschnitte ohne Verbrauchsart weg)`, d.offen.length === 0, d.offen.join(', '));
         } catch (e) { check('Dashboard aus der Vorlage', false, e.message); }
         await anlegen(DASH_APP, 'Energietracker', 'mdi:home-lightning-bolt-outline');
@@ -347,6 +371,9 @@ async function pruefen() {
             check(`Sensoren der Integration = Energietracker (${reg.length} Entitäten)`, ab.falsch.length === 0, ab.falsch.slice(0, 6).join('; '));
             const haus = await ws.call({ type: 'lovelace/config', url_path: DASH_HAUS }).catch(() => null);
             check('Dashboard aus der Vorlage, alle Platzhalter ersetzt', !/sensor\.[A-Z][A-Z0-9_]*/.test(JSON.stringify(haus ?? {})) && (haus?.views ?? []).length > 0);
+            // Vorlage in der Sprache des Hauses: dashboard.de.yaml beginnt mit „Zu tun“, dashboard.yaml mit „To do“
+            const kopf = haus?.views?.[0]?.sections?.[0]?.cards?.[0]?.heading;
+            check(`… in der Sprache des Hauses (${SPRACHE})`, kopf === (EN ? 'To do' : 'Zu tun'), kopf ?? 'fehlt');
             const core = await ws.call({ type: 'frontend/get_system_data', key: 'core' }).catch(() => null);
             check('… und Startseite für alle', core?.value?.default_panel === DASH_HAUS, core?.value?.default_panel ?? 'nicht gesetzt');
             const app = await ws.call({ type: 'lovelace/config', url_path: DASH_APP }).catch(() => null);
@@ -364,6 +391,18 @@ async function pruefen() {
         const st = (await http('GET', `${EVCC}/api/state`)).data;
         const s = st?.result ?? st;
         check(`Live-Anzeige: ${s?.siteTitle ?? '?'}, Ladepunkt ${(s?.loadpoints ?? []).map((l) => l.title).join(', ')}`, (s?.loadpoints ?? []).length > 0);
+        if (FILM) {
+            // gleich nach dem Start hat evcc noch keinen Messwert; die Sonne kommt mit dem ersten Takt (10 s)
+            const pv = await warten('Sonne in evcc', 90, async () => {
+                const x = (await http('GET', `${EVCC}/api/state`)).data;
+                const w = Number((x?.result ?? x)?.pvPower);
+                return w > 1000 ? w : null;
+            }, 5000).catch(() => null);
+            const y = (await http('GET', `${EVCC}/api/state`)).data;
+            const lp = (y?.result ?? y)?.loadpoints?.[0];
+            check(`Film: Mittagssonne in evcc (PV ${pv ? Math.round(pv) : '?'} W)`, pv);
+            hinweis(`Ladepunkt ${lp?.title ?? '?'}: ${lp?.charging ? `lädt mit ${Math.round(Number(lp.chargePower) || 0)} W` : 'lädt noch nicht (evcc schaltet nach rund einer Minute Überschuss zu)'}`);
+        }
     });
     if (MIT_KI) {
         await abschnitt('Open WebUI (--ki)', async () => {
@@ -399,12 +438,13 @@ const [befehl, ...rest] = process.argv.slice(2);
 let rc = 2;
 try {
     if (befehl === 'quelle-laden') rc = quelleLaden();
+    else if (befehl === 'vorlage-laden') rc = vorlageLaden();
     else if (befehl === 'vorbereiten') rc = await vorbereiten();
     else if (befehl === 'einrichten') rc = await einrichten();
     else if (befehl === 'pruefen') rc = await pruefen();
     else if (befehl === 'zugang') { say(readFileSync(join(ZUSTAND, 'zugang.json'), 'utf8')); rc = 0; }
     else if (befehl === 'geheimnis') { const g = geheim(rest[0] ?? ''); if (g) { process.stdout.write(g); rc = 0; } else rc = 1; }
-    else { console.error('Aufruf: main.mjs quelle-laden|vorbereiten|einrichten|pruefen|zugang|geheimnis <name>'); }
+    else { console.error('Aufruf: main.mjs quelle-laden|vorlage-laden|vorbereiten|einrichten|pruefen|zugang|geheimnis <name>'); }
 } catch (e) {
     console.error(`✗ ${e?.message ?? e}`);
     rc = 1;

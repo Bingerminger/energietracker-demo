@@ -1,0 +1,433 @@
+{
+ "title": "Energietracker",
+ "views": [
+  {
+   "title": "Energietracker",
+   "path": "energietracker",
+   "icon": "mdi:home-lightning-bolt-outline",
+   "type": "sections",
+   "max_columns": 4,
+   "sections": [
+    {
+     "type": "grid",
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Zu tun",
+       "icon": "mdi:clipboard-check-outline"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.ENERGIETRACKER_TO_DO",
+       "name": "Offene Punkte"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.ENERGIETRACKER_NEXT_ITEM_DUE",
+       "name": "Nächster Punkt fällig"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.ENERGIETRACKER_NEXT_ITEM",
+       "name": "Nächster Punkt",
+       "grid_options": {
+        "columns": "full"
+       }
+      },
+      {
+       "type": "markdown",
+       "content": "{% set items = state_attr('sensor.ENERGIETRACKER_TO_DO', 'items') or [] %}\n{% for item in items %}\n- **{{ item.title }}**{% if item.date %} · {{ item.date }}{% endif %}\n{% else %}\nGerade wartet nichts auf dich.\n{% endfor %}"
+      }
+     ]
+    },
+    {
+     "type": "grid",
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Nächster Termin",
+       "icon": "mdi:calendar-clock"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.ENERGIETRACKER_NEXT_APPOINTMENT_ON",
+       "name": "Nächster Termin am"
+      },
+      {
+       "type": "markdown",
+       "content": "{% set upcoming = state_attr('sensor.ENERGIETRACKER_TO_DO', 'next_upcoming') %}\n{% if upcoming %}\n**{{ upcoming.title }}**{% if upcoming.date %} · {{ upcoming.date }}{% endif %}\n{% else %}\nKein Termin in Sicht.\n{% endif %}"
+      }
+     ]
+    },
+    {
+     "type": "grid",
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Strom",
+       "icon": "mdi:lightning-bolt"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.ELECTRICITY_BALANCE",
+       "name": "Saldo"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.ELECTRICITY_CONSUMPTION_THIS_YEAR",
+       "name": "Seit Jahresbeginn"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.ELECTRICITY_FORECAST_12_MONTHS",
+       "name": "Nächste 12 Monate"
+      },
+      {
+       "type": "gauge",
+       "entity": "sensor.ELECTRICITY_DAYS_SINCE_READING",
+       "name": "Tage seit Ablesung",
+       "min": 0,
+       "max": 90,
+       "severity": {
+        "green": 0,
+        "yellow": 31,
+        "red": 61
+       }
+      },
+      {
+       "type": "history-graph",
+       "title": "Saldo",
+       "hours_to_show": 720,
+       "entities": [
+        {
+         "entity": "sensor.ELECTRICITY_BALANCE"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "grid",
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Gas",
+       "icon": "mdi:fire"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.GAS_BALANCE",
+       "name": "Saldo"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.GAS_CONSUMPTION_THIS_YEAR",
+       "name": "Seit Jahresbeginn"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.GAS_FORECAST_12_MONTHS",
+       "name": "Nächste 12 Monate"
+      },
+      {
+       "type": "gauge",
+       "entity": "sensor.GAS_DAYS_SINCE_READING",
+       "name": "Tage seit Ablesung",
+       "min": 0,
+       "max": 90,
+       "severity": {
+        "green": 0,
+        "yellow": 31,
+        "red": 61
+       }
+      },
+      {
+       "type": "history-graph",
+       "title": "Saldo",
+       "hours_to_show": 720,
+       "entities": [
+        {
+         "entity": "sensor.GAS_BALANCE"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "grid",
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Wasser",
+       "icon": "mdi:water"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.WATER_BALANCE",
+       "name": "Saldo"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.WATER_CONSUMPTION_THIS_YEAR",
+       "name": "Seit Jahresbeginn"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.WATER_FORECAST_12_MONTHS",
+       "name": "Nächste 12 Monate"
+      },
+      {
+       "type": "gauge",
+       "entity": "sensor.WATER_DAYS_SINCE_READING",
+       "name": "Tage seit Ablesung",
+       "min": 0,
+       "max": 90,
+       "severity": {
+        "green": 0,
+        "yellow": 31,
+        "red": 61
+       }
+      },
+      {
+       "type": "history-graph",
+       "title": "Saldo",
+       "hours_to_show": 720,
+       "entities": [
+        {
+         "entity": "sensor.WATER_BALANCE"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "grid",
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Fernwärme",
+       "icon": "mdi:home-thermometer"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.DISTRICT_HEATING_BALANCE",
+       "name": "Saldo"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.DISTRICT_HEATING_CONSUMPTION_THIS_YEAR",
+       "name": "Seit Jahresbeginn"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.DISTRICT_HEATING_FORECAST_12_MONTHS",
+       "name": "Nächste 12 Monate"
+      },
+      {
+       "type": "gauge",
+       "entity": "sensor.DISTRICT_HEATING_DAYS_SINCE_READING",
+       "name": "Tage seit Ablesung",
+       "min": 0,
+       "max": 90,
+       "severity": {
+        "green": 0,
+        "yellow": 31,
+        "red": 61
+       }
+      },
+      {
+       "type": "history-graph",
+       "title": "Saldo",
+       "hours_to_show": 720,
+       "entities": [
+        {
+         "entity": "sensor.DISTRICT_HEATING_BALANCE"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "grid",
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Heizöl",
+       "icon": "mdi:barrel"
+      },
+      {
+       "type": "gauge",
+       "entity": "sensor.HEATING_OIL_FILL_LEVEL",
+       "name": "Füllstand",
+       "min": 0,
+       "max": 100,
+       "severity": {
+        "red": 0,
+        "yellow": 20,
+        "green": 35
+       }
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.HEATING_OIL_STOCK",
+       "name": "Bestand"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.HEATING_OIL_CONSUMPTION_THIS_YEAR",
+       "name": "Seit Jahresbeginn"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.HEATING_OIL_DAYS_SINCE_READING",
+       "name": "Tage seit Ablesung"
+      }
+     ]
+    },
+    {
+     "type": "grid",
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Holzpellets",
+       "icon": "mdi:grain"
+      },
+      {
+       "type": "gauge",
+       "entity": "sensor.PELLETS_FILL_LEVEL",
+       "name": "Füllstand",
+       "min": 0,
+       "max": 100,
+       "severity": {
+        "red": 0,
+        "yellow": 20,
+        "green": 35
+       }
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.PELLETS_STOCK",
+       "name": "Bestand"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.PELLETS_CONSUMPTION_THIS_YEAR",
+       "name": "Seit Jahresbeginn"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.PELLETS_DAYS_SINCE_READING",
+       "name": "Tage seit Ablesung"
+      }
+     ]
+    },
+    {
+     "type": "grid",
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "PV-Einspeisung",
+       "icon": "mdi:transmission-tower-export"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.PV_FEED_IN_BALANCE",
+       "name": "Saldo"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.PV_FEED_IN_CONSUMPTION_THIS_YEAR",
+       "name": "Eingespeist seit Jahresbeginn"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.PV_FEED_IN_FORECAST_12_MONTHS",
+       "name": "Nächste 12 Monate"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.PV_FEED_IN_STILL_OUTSTANDING",
+       "name": "Noch offen"
+      },
+      {
+       "type": "gauge",
+       "entity": "sensor.PV_FEED_IN_DAYS_SINCE_READING",
+       "name": "Tage seit Ablesung",
+       "min": 0,
+       "max": 90,
+       "severity": {
+        "green": 0,
+        "yellow": 31,
+        "red": 61
+       }
+      }
+     ]
+    },
+    {
+     "type": "grid",
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "PV-Erzeugung",
+       "icon": "mdi:solar-power"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.PV_GENERATION_CONSUMPTION_THIS_YEAR",
+       "name": "Erzeugt seit Jahresbeginn"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.PV_GENERATION_FORECAST_12_MONTHS",
+       "name": "Nächste 12 Monate"
+      },
+      {
+       "type": "gauge",
+       "entity": "sensor.PV_GENERATION_DAYS_SINCE_READING",
+       "name": "Tage seit Ablesung",
+       "min": 0,
+       "max": 90,
+       "severity": {
+        "green": 0,
+        "yellow": 31,
+        "red": 61
+       }
+      }
+     ]
+    },
+    {
+     "type": "grid",
+     "cards": [
+      {
+       "type": "heading",
+       "heading": "Heizwärme",
+       "icon": "mdi:radiator"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.HEAT_CONSUMPTION_THIS_YEAR",
+       "name": "Seit Jahresbeginn"
+      },
+      {
+       "type": "tile",
+       "entity": "sensor.HEAT_FORECAST_12_MONTHS",
+       "name": "Nächste 12 Monate"
+      },
+      {
+       "type": "gauge",
+       "entity": "sensor.HEAT_DAYS_SINCE_READING",
+       "name": "Tage seit Ablesung",
+       "min": 0,
+       "max": 90,
+       "severity": {
+        "green": 0,
+        "yellow": 31,
+        "red": 61
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

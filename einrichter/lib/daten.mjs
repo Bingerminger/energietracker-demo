@@ -145,9 +145,52 @@ export async function integrationInstallieren(version, pruefsumme, ziel) {
     return { dateien: namen.length, version: v };
 }
 
-/** examples/dashboard.yaml der Integration zum Tag der Version. */
-export async function dashboardVorlage(version) {
-    return (await laden(`https://raw.githubusercontent.com/${INT_REPO}/${encodeURIComponent(version)}/examples/dashboard.yaml`)).toString('utf8');
+// ── Dashboard-Vorlage der Integration ───────────────────────────────────────
+// examples/ steckt nicht im Release-ZIP. Das Demohaus lädt die Vorlage deshalb zu einem festen Commit des
+// Integrations-Repos (DASHBOARD_REF) und prüft sie gegen die Prüfsumme aus versions.env: dashboard.de.yaml für ein
+// deutsches Haus, dashboard.yaml für ein englisches. Für die Entwicklung legt `demohaus up` mit
+// DEMOHAUS_QUELLE_INTEGRATION die Dateien eines lokalen Checkouts nach VORLAGE_LOKAL (nur für diesen Lauf).
+export const VORLAGE = join(ZUSTAND, 'vorlage');
+export const VORLAGE_LOKAL = join(ZUSTAND, 'vorlage-lokal');
+
+/** Datei und Prüfsumme der Vorlage für die Sprache des Hauses. */
+export function vorlageFuer(sprache, env = process.env) {
+    return sprache === 'de'
+        ? { datei: 'dashboard.de.yaml', pruefsumme: env.DASHBOARD_DE_SHA256 }
+        : { datei: 'dashboard.yaml', pruefsumme: env.DASHBOARD_SHA256 };
+}
+
+/**
+ * Vorlage holen und unter VORLAGE ablegen: aus dem lokalen Checkout (`lokal`, Abweichung von der Prüfsumme nur als
+ * Hinweis) oder von GitHub zum Commit `ref` (Prüfsumme muss stimmen). Liefert {datei, quelle, gleich}.
+ */
+export async function vorlageHolen(sprache, { ref, lokal = false, env = process.env } = {}) {
+    const { datei, pruefsumme } = vorlageFuer(sprache, env);
+    let buf;
+    if (lokal) {
+        const f = join(VORLAGE_LOKAL, 'examples', datei);
+        if (!existsSync(f)) throw new Error(`examples/${datei} fehlt im lokalen Checkout (DEMOHAUS_QUELLE_INTEGRATION)`);
+        buf = readFileSync(f);
+    } else {
+        rmSync(VORLAGE_LOKAL, { recursive: true, force: true });
+        if (!/^[0-9a-f]{40}$/.test(String(ref))) throw new Error(`DASHBOARD_REF ist kein Commit: ${ref}`);
+        if (!/^[0-9a-f]{64}$/.test(String(pruefsumme))) throw new Error(`Prüfsumme für examples/${datei} fehlt in versions.env`);
+        buf = await laden(`https://raw.githubusercontent.com/${INT_REPO}/${ref}/examples/${datei}`);
+        const ist = sha256(buf);
+        if (ist !== pruefsumme) throw new Error(`examples/${datei}: Prüfsumme falsch (${ist.slice(0, 12)}… statt ${String(pruefsumme).slice(0, 12)}…)`);
+    }
+    mkdirSync(VORLAGE, { recursive: true });
+    writeFileSync(join(VORLAGE, `${datei}.neu`), buf);
+    renameSync(join(VORLAGE, `${datei}.neu`), join(VORLAGE, datei));
+    return { datei, quelle: lokal ? 'lokal' : ref, gleich: sha256(buf) === pruefsumme };
+}
+
+/** Die abgelegte Vorlage für die Sprache des Hauses (von `vorbereiten` geholt und geprüft). */
+export function dashboardVorlage(sprache) {
+    const { datei } = vorlageFuer(sprache);
+    const f = join(VORLAGE, datei);
+    if (!existsSync(f)) throw new Error(`Dashboard-Vorlage ${datei} fehlt (erst ./demohaus up)`);
+    return { datei, text: readFileSync(f, 'utf8') };
 }
 
 // ── Ausrichten und Lesen ────────────────────────────────────────────────────

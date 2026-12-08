@@ -57,6 +57,9 @@ services:
     command: ["evcc", "--config", "/data/evcc.yaml", "--database", "/data/evcc.db", "--disable-onboarding"]
     environment:
       TZ: Europe/Berlin
+      # Sonne für Bilder und Filme (./demohaus up --film) steht in evcc.yaml; ändert sich der Schalter, legt Compose
+      # den Container neu an und evcc liest die Konfiguration neu
+      DEMOHAUS_FILM: ${DEMOHAUS_FILM:-0}
     volumes:
       - evcc-daten:/data
     networks: [haus]
@@ -96,6 +99,10 @@ services:
       INTEGRATION_VERSION: ${INTEGRATION_VERSION}
       INTEGRATION_SHA256: ${INTEGRATION_SHA256:?}
       DATEN_REF: ${DATEN_REF:?}
+      DASHBOARD_REF: ${DASHBOARD_REF:?}
+      DASHBOARD_SHA256: ${DASHBOARD_SHA256:?}
+      DASHBOARD_DE_SHA256: ${DASHBOARD_DE_SHA256:?}
+      DEMOHAUS_FILM: ${DEMOHAUS_FILM:-0}
       DEMOHAUS_SPRACHE: ${DEMOHAUS_SPRACHE:-de}
       DEMOHAUS_HEUTE: ${DEMOHAUS_HEUTE:-}
       DEMOHAUS_HOST: ${DEMOHAUS_HOST:-127.0.0.1}
