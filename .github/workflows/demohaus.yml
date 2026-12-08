@@ -98,11 +98,13 @@ jobs:
 
       - name: nichts übrig
         run: |
-          set -e
           f=label=com.docker.compose.project=energietracker-demo
-          test -z "$(docker ps -aq --filter "$f")"
-          test -z "$(docker volume ls -q --filter "$f")"
-          test -z "$(docker network ls -q --filter "$f")"
-          test -z "$(docker images -q 'energietracker-demo/*')"
-          test ! -e .env
-          echo "rückstandslos"
+          rest=0
+          zeige() { if [ -n "$2" ]; then echo "✗ übrig: $1"; echo "$2"; rest=1; else echo "✓ keine $1"; fi; }
+          zeige Container "$(docker ps -a --filter "$f" --format '{{.Names}} {{.Status}}')"
+          zeige Volumes "$(docker volume ls --filter "$f" --format '{{.Name}}')"
+          zeige Netze "$(docker network ls --filter "$f" --format '{{.Name}}')"
+          zeige Images "$(docker images --format '{{.Repository}}:{{.Tag}} {{.ID}}' 'energietracker-demo/*')"
+          if [ -e .env ]; then echo "✗ übrig: .env"; rest=1; else echo "✓ keine .env"; fi
+          [ "$rest" = 0 ] && echo "rückstandslos"
+          exit "$rest"
