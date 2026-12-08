@@ -317,6 +317,11 @@ cmd_down() {
     local bilder b
     if [ "$ALLES" = 1 ]; then
         dc --profile werkzeug --profile ki down -v --remove-orphans --rmi local
+        # Das Image des Einrichters trägt einen eigenen Namen (image: in compose.yml); „--rmi local“ lässt solche
+        # Images stehen (CI auf ubuntu-24.04-arm, 08.12.2026). Es gehört nur dem Demohaus, also hier entfernen.
+        for b in $(docker images --format '{{.Repository}}:{{.Tag}}' 'energietracker-demo/*'); do
+            docker image rm "$b" >/dev/null 2>&1 || info "Image $b ließ sich nicht entfernen"
+        done
         rm -f "$ENVDATEI" "$ENVDATEI.neu"
         ok "Container, Volumes (Daten), Netze, Einrichter-Image und .env entfernt"
         bilder=""
