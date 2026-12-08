@@ -5,6 +5,7 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { http } from './basis.mjs';
+import { t } from './texte.mjs';
 
 const HIER = new URL('../evcc/', import.meta.url);
 
@@ -37,7 +38,7 @@ export function evccYaml(haus, sprache, film = false) {
     let text = readFileSync(new URL('evcc.yaml', HIER), 'utf8');
     for (const [k, v] of Object.entries(werte)) text = text.split(`{{${k}}}`).join(String(v));
     const offen = text.match(/\{\{[A-Z_]+\}\}/g);
-    if (offen) throw new Error(`evcc.yaml: Platzhalter offen: ${offen.join(', ')}`);
+    if (offen) throw new Error(t('e.c_platzhalter', { liste: offen.join(', ') }));
     return text;
 }
 
@@ -45,7 +46,7 @@ export function evccYaml(haus, sprache, film = false) {
 export function evccZeit(iso) {
     if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?[+-]\d{2}:\d{2}$/.test(String(iso))) return String(iso);   // schon so
     const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) throw new Error(`Zeitpunkt nicht lesbar: ${iso}`);
+    if (Number.isNaN(d.getTime())) throw new Error(t('e.c_zeit', { wert: iso }));
     const teile = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
         timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
         second: '2-digit', hourCycle: 'h23', timeZoneName: 'longOffset',
@@ -97,6 +98,6 @@ export async function evccPasswort(base, passwort) {
     const st = await http('GET', `${base}/api/auth/status`);
     if (st.status !== 501) return 'war-gesetzt';   // 501 = noch kein Passwort (server/http_auth.go)
     const r = await http('PUT', `${base}/api/auth/password`, { json: { current: '', new: passwort } });
-    if (r.status >= 300) throw new Error(`evcc: Passwort nicht gesetzt (HTTP ${r.status} ${r.text.slice(0, 80)})`);
+    if (r.status >= 300) throw new Error(t('e.c_passwort', { status: r.status, text: r.text.slice(0, 80) }));
     return 'gesetzt';
 }

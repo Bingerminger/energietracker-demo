@@ -1,0 +1,230 @@
+# Meldungen des Demohauses auf Deutsch: eine Zeile je Text, „schlüssel=Text“. Gelesen vom Skript ./demohaus
+# (Funktion t) und vom Einrichter (lib/texte.mjs). {name} ist ein Platzhalter, \n ein Zeilenumbruch.
+# Gleiche Schlüssel und Platzhalter in en.txt (test/texte.test.mjs prüft das).
+
+# ── Skript ./demohaus ────────────────────────────────────────────────────────
+sh.hilfe=Demohaus: Home Assistant, Integration „Energietracker“, Energietracker und evcc mit einem Demohaushalt,\nfertig eingerichtet, mit einem Befehl. Auf dem Rechner braucht es nur Docker mit Compose v2.\n\n  ./demohaus up [--sprache de|en] [--ki] [--lan]   aufbauen, einrichten, prüfen, Zugänge ausgeben\n  ./demohaus check                                 stimmen App, Sensoren, evcc und Statistik überein?\n  ./demohaus status                                laufende Dienste und Adressen\n  ./demohaus zugang                                Adressen, Benutzer und Passwörter\n  ./demohaus down [--alles]                        anhalten; --alles entfernt auch Daten, Netz und .env\n\n  --sprache de|en   Sprache des Hauses und der Meldungen (sonst aus LANG: Deutsch bei de*, sonst Englisch)\n  --ki              Open WebUI am Ollama dieses Rechners, mit dem Werkzeug „energietracker“\n  --lan             im Heimnetz erreichbar (mit Warnung, Zugänge mit Passwort)\n\nPorts ändern: DEMOHAUS_PORT_HA (18123), DEMOHAUS_PORT_ET (18080), DEMOHAUS_PORT_EVCC (17070), DEMOHAUS_PORT_KI (13000).\nMehr im README.
+sh.befehl_unbekannt=Unbekannter Befehl: {befehl}
+sh.option_unbekannt=Unbekannte Option: {option}
+sh.sprache_wert=--sprache braucht de oder en
+sh.port_zahl=Port „{port}“ ist keine Zahl
+sh.port_bereich=Port {port} liegt außerhalb von 1024 bis 65535
+sh.zufall=Zufallswert nicht erzeugt
+sh.kopf=Demohaus {demohaus}: Energietracker {et}, Home Assistant {ha}, Integration {integration}, evcc {evcc}
+sh.ki_lan=--ki geht nur ohne --lan (Open WebUI läuft im Demohaus ohne eigene Anmeldung).
+sh.a_vorpruefung=== Vorprüfung
+sh.docker_fehlt=Docker fehlt. Installieren: https://docs.docker.com/get-docker/ (Linux: Docker Engine, macOS: Docker Desktop oder OrbStack)
+sh.docker_aus=Docker läuft nicht (oder dieser Benutzer darf es nicht benutzen). Docker starten; unter Linux den Benutzer in die Gruppe „docker“ aufnehmen.
+sh.compose_fehlt=Docker Compose v2 fehlt (Befehl „docker compose“). Linux: Paket docker-compose-plugin.
+sh.compose_alt=Docker Compose {version} ist zu alt, nötig ist v2 oder neuer.
+sh.docker_ok=Docker {docker}, Compose {compose}
+sh.arch_ok=Architektur {arch}
+sh.arch_falsch=Architektur {arch} wird nicht unterstützt (nur 64 bit: x86_64 oder arm64; Raspberry Pi: Raspberry Pi OS 64 bit).
+sh.speicher_wenig=Docker hat nur {mb} MB Arbeitsspeicher; das Demohaus braucht mindestens 2 GB (Docker Desktop: Einstellungen → Ressourcen).
+sh.speicher_knapp=Docker hat {mb} MB Arbeitsspeicher; das reicht knapp (ohne --ki)
+sh.speicher_ok=Arbeitsspeicher für Docker: {mb} MB
+sh.platz_wenig=Nur {gb} GB frei auf dem Laufwerk von Docker; nötig sind rund 5 GB (Images) plus Daten.
+sh.platz_knapp={gb} GB frei; die Images brauchen rund 5 GB
+sh.platz_ok=Platz: {gb} GB frei
+sh.port_belegt=Port {port} ist schon belegt. Einen anderen wählen, etwa DEMOHAUS_PORT_{name}={vorschlag} ./demohaus up
+sh.ports_frei=Ports frei: Home Assistant {ha}, Energietracker {et}, evcc {evcc}
+sh.ports_frei_ki=Ports frei: Home Assistant {ha}, Energietracker {et}, evcc {evcc}, Open WebUI {ki}
+sh.sprache_bleibt=Das Demohaus ist schon in der Sprache „{alt}“ eingerichtet; die bleibt. Für „{neu}“: ./demohaus down --alles, dann ./demohaus up --sprache {neu}
+sh.lan_adresse=Adresse im Heimnetz nicht gefunden; mit DEMOHAUS_HOST=<IP> ./demohaus up --lan angeben.
+sh.lan_warnung=  ACHTUNG --lan: Home Assistant, Energietracker und evcc sind für JEDES Gerät im Heimnetz erreichbar\n  (http://{host}:…). Die Zugänge schützen nur mit den Passwörtern aus .env.\n  Nur in einem vertrauenswürdigen Netz verwenden, danach ./demohaus down.
+sh.film=Film: evcc zeigt einen klaren Mittag, das Auto lädt mit Sonne (zurück zur Uhrzeit: ./demohaus up ohne --film)
+sh.a_images=== Images (feste Versionen mit Digest)
+sh.images_fehler=Images nicht geladen. Netz prüfen; bei „error getting credentials“ die Anmeldung von Docker entsperren (docker login) und erneut ./demohaus up.
+sh.images_ki_fehler=Image von Open WebUI nicht geladen.
+sh.einrichter_fehler=Einrichter nicht gebaut (Image node:{tag}).
+sh.images_ok=Images da
+sh.a_vorbereiten=== Vorbereiten (Daten, Integration, Dashboard-Vorlage, evcc)
+sh.quelle_kein_ordner=DEMOHAUS_QUELLE={quelle} ist kein Ordner.
+sh.quelle_lokal=Daten aus dem lokalen Checkout {quelle} (Entwicklung)
+sh.quelle_leer=In {quelle} fehlen die Dateien aus einrichter/daten.sha256.
+sh.quelle_fehler=Daten aus {quelle} nicht übernommen.
+sh.vorlage_fehlt=DEMOHAUS_QUELLE_INTEGRATION={quelle}: examples/dashboard.yaml und examples/dashboard.de.yaml fehlen.
+sh.vorlage_lokal=Dashboard-Vorlagen aus dem lokalen Checkout {quelle} (Entwicklung)
+sh.vorlage_fehler=Vorlagen aus {quelle} nicht übernommen.
+sh.vorbereiten_fehler=Vorbereitung fehlgeschlagen (siehe oben). Erneut: ./demohaus up · Aufräumen: ./demohaus down --alles
+sh.a_start=== Dienste starten
+sh.start_fehler=Dienste nicht gestartet (siehe oben).
+sh.start_ok=Energietracker, Home Assistant, evcc, Pforte
+sh.a_einrichten=== Einrichten (wie ein Nutzer, über die Schnittstellen)
+sh.einrichten_fehler=Einrichtung fehlgeschlagen (siehe oben). Erneut: ./demohaus up (macht weiter, wo es aufhörte) · Aufräumen: ./demohaus down --alles
+sh.lan_fehler=Ports fürs Heimnetz nicht geöffnet.
+sh.lan_ok=Zugänge gesetzt, jetzt im Heimnetz erreichbar (http://{host}:…)
+sh.a_ki=== Open WebUI (--ki)
+sh.ki_schluessel=Schlüssel für Open WebUI fehlt.
+sh.ki_start=Open WebUI nicht gestartet.
+sh.ki_ollama=Ollama antwortet nicht auf 127.0.0.1:11434; Open WebUI zeigt dann keine Modelle
+sh.ki_ok=Open WebUI gestartet
+sh.a_pruefen=== Prüfen
+sh.bereit=Demohaus bereit nach {s} s.
+sh.rot=Demohaus läuft nach {s} s, aber die Prüfung ist ROT (siehe oben). ./demohaus check wiederholt sie.
+sh.netz_ha_ungueltig=Netzprobe Home Assistant ungültig: erreicht nicht einmal den Energietracker
+sh.netz_ha_aussen=Home Assistant erreicht das Internet (sollte nur im internen Netz „haus“ hängen)
+sh.netz_ha_ok=Home Assistant ohne Weg nach außen (erreicht den Energietracker, nicht github.com)
+sh.netz_evcc_ungueltig=Netzprobe evcc ungültig: erreicht nicht einmal den Energietracker
+sh.netz_evcc_aussen=evcc erreicht das Internet (sollte nur im internen Netz „haus“ hängen)
+sh.netz_evcc_ok=evcc ohne Weg nach außen (erreicht den Energietracker, nicht github.com)
+sh.keine_env=Kein Demohaus eingerichtet (.env fehlt). Erst ./demohaus up
+sh.zugang_titel=Demohaus {version}
+sh.zugang_ha=  Home Assistant   {url}   Benutzer {benutzer}, Passwort {passwort}
+sh.zugang_ha_was=                   (Startseite „Demohaus“ aus der Vorlage der Integration, Energietracker in der Seitenleiste, Energie-Dashboard)
+sh.zugang_et_passwort=  Energietracker   {url}   Passwort {passwort}
+sh.zugang_et_offen=  Energietracker   {url}   (ohne Anmeldung, nur von diesem Rechner)
+sh.zugang_evcc=  evcc             {url}   Administratorpasswort {passwort}
+sh.zugang_ki=  Open WebUI       {url}   (Ollama des Rechners, Werkzeug „energietracker“)
+sh.zugang_film=  Film             evcc zeigt einen klaren Mittag, das Auto lädt mit Sonne (zurück zur Uhrzeit: ./demohaus up)
+sh.zugang_datei=  Zugänge stehen nur in {datei} (Rechte 600) und gelten nur für dieses Demohaus.
+sh.down_image=Image {image} ließ sich nicht entfernen
+sh.down_alles=Container, Volumes (Daten), Netze, Einrichter-Image und .env entfernt
+sh.down_images=Die geladenen Images bleiben (andere Projekte nutzen sie vielleicht mit). Entfernen mit:
+sh.down_ok=angehalten; Daten bleiben (./demohaus up startet wieder, ./demohaus down --alles entfernt alles)
+
+# ── Einrichter: Bericht und Warten ───────────────────────────────────────────
+e.ende_gruen=GRÜN: {ok} ok, 0 Fehler, {wort} {s} s
+e.ende_rot=ROT: {ok} ok, {fehler} Fehler, {wort} {s} s
+e.wort_pruefungen=Prüfungen
+e.wort_vorbereitung=Vorbereitung
+e.wort_einrichtung=Einrichtung
+e.ohne_abbruch={titel}: ohne Abbruch
+e.warten={was}: nach {s} s nicht erreicht
+e.fehlt=fehlt
+e.keine=keine
+e.nicht_gesetzt=nicht gesetzt
+e.aufruf=Aufruf: main.mjs quelle-laden|vorlage-laden|vorbereiten|einrichten|pruefen|zugang|geheimnis <name>
+
+# ── Einrichter: Abschnitte ───────────────────────────────────────────────────
+e.a_daten=Daten des Demohaushalts
+e.a_ausrichten=Auf heute ausrichten
+e.a_integration=Integration „Energietracker“ für Home Assistant
+e.a_vorlage=Dashboard-Vorlage der Integration
+e.a_abgleich=Abgleich der Zahlen (tools/demohaus.mjs pruefen)
+e.a_ki=Open WebUI (--ki)
+
+# ── Einrichter: quelle-laden und vorbereiten ─────────────────────────────────
+e.q_fehlt=fehlt
+e.q_gleich=gleich
+e.q_anders=anders
+e.q_offen=ohne Prüfsumme
+e.v_lokal=Daten aus dem lokalen Checkout (DEMOHAUS_QUELLE)
+e.v_lokal_anders={n} Datei(en) weichen von daten.sha256 ab (Entwicklung; ein Release prüft streng)
+e.v_daten_da=Daten zum Stand {ref} schon geladen und geprüft
+e.v_daten_geladen={n} Dateien zum Stand {ref} geladen, Prüfsummen stimmen
+e.v_ausgerichtet_schon=schon ausgerichtet auf {tag} ({sprache})
+e.v_sprache_bleibt=Sprache bleibt {alt}; für {neu}: ./demohaus down --alles, dann ./demohaus up --sprache {neu}
+e.v_daten_alt=Die Daten enden am Tag vor {tag}; auf heute bringt sie ./demohaus down --alles und dann ./demohaus up
+e.v_ausgerichtet=alle Fassungen auf {tag} ausgerichtet (letzter Tag gestern), Sprache {sprache}
+e.v_integration_da=Integration {version} liegt schon in custom_components
+e.v_integration_neu=Integration {version} aus dem Release-ZIP (Prüfsumme stimmt, {n} Einträge)
+e.v_integration_ersetzt=Integration {version} aus dem Release-ZIP (Prüfsumme stimmt, {n} Einträge), ersetzt {alt}
+e.v_vorlage_lokal=examples/{datei} aus dem lokalen Checkout (DEMOHAUS_QUELLE_INTEGRATION)
+e.v_vorlage_anders=examples/{datei} weicht von der Prüfsumme in versions.env ab (Entwicklung; ein Release prüft streng)
+e.v_vorlage_geladen=examples/{datei} zum Stand {ref} geladen, Prüfsumme stimmt
+e.v_evcc_json=Ladevorgänge vorhanden
+e.v_evcc_json_fehlt=evcc.json fehlt
+e.v_evcc_konfig=Konfiguration (Ladepunkt „{ladepunkt}“, Fahrzeug „{fahrzeug}“)
+e.v_evcc_konfig_gleich=Konfiguration (Ladepunkt „{ladepunkt}“, Fahrzeug „{fahrzeug}“) unverändert
+e.v_film=Film: evcc zeigt einen klaren Mittag, unabhängig von der Uhrzeit (das Auto lädt mit Sonne)
+e.v_evcc_db_neu=Datenbank mit {n} Ladevorgängen angelegt
+e.v_evcc_db_da=Datenbank schon da (evcc schreibt selbst weiter)
+
+# ── Einrichter: einrichten ───────────────────────────────────────────────────
+e.e_vorbereitet=vorbereitet
+e.e_erst_vorbereiten=erst „vorbereiten“
+e.e_et_version=erreichbar, Version {version}
+e.e_erwartet=erwartet {version}
+e.e_sicherung=Sicherung des Demohaushalts eingespielt (POST /api/backup/import)
+e.e_sicherung_da=Sicherung schon eingespielt
+e.e_einstellungen=evcc (http://evcc:7070), Wetterabgleich und Sprache eingestellt
+e.e_wetter=Wetter von Open-Meteo abgeglichen ({n} Tage neu: Archiv {archiv}, Vorhersage {vorhersage})
+e.e_wetter_fehler=Wetterabgleich: HTTP {status} {text} (ohne Netz bleibt das Wetter aus der Sicherung)
+e.e_lesekey=Lese-Schlüssel für Home Assistant
+e.e_kikey=Schlüssel für Open WebUI (KI-Schnittstelle)
+e.e_schluessel_fehler=Schlüssel „{name}“ nicht angelegt (HTTP {status})
+e.e_passwort_da=Anmeldung mit Passwort schon an
+e.e_passwort=Anmeldung mit Passwort eingeschaltet (--lan)
+e.e_w_ersteinrichtung=Ersteinrichtung
+e.e_w_ha_laeuft=Home Assistant läuft
+e.e_w_extra=Integrationen der Ersteinrichtung
+e.e_w_statistik=Statistik {id}
+e.e_w_sensoren=Sensoren der Integration
+e.e_ha_neu=Ersteinrichtung, Benutzer „{benutzer}“
+e.e_ha_angemeldet=Benutzer „{benutzer}“ angemeldet
+e.e_ort=Ort {ort} (gerundet), Europe/Berlin, EUR, metrisch, Sprache {sprache}
+e.e_analytics=Analytics aus (keine Telemetrie)
+e.e_extra_weg=Integrationen der Ersteinrichtung ohne Netz entfernt ({liste})
+e.e_integration_da=Integration schon eingerichtet
+e.e_integration=Integration eingerichtet (http://energietracker, Lese-Schlüssel)
+e.e_statistik=Langzeitstatistik: {zaehler} Zähler und {kosten} Kosten-Reihen ({neu} neu eingespielt, {stunden} Stundenwerte)
+e.e_energie=Energie-Dashboard eingerichtet (Kosten an {n} Quellen), Prüfung von Home Assistant ohne Befund
+e.e_sensoren=Sensoren der Integration angelegt
+e.e_zu_wenige=zu wenige
+e.e_dashboard=Dashboard „{titel}“ aus examples/{datei} der Integration als Startseite ({weg} Abschnitte ohne Verbrauchsart weg)
+e.e_dashboard_fehler=Dashboard aus der Vorlage
+e.e_seitenleiste=Energietracker in der Seitenleiste ({url})
+e.e_evcc_pw_neu=Administratorpasswort gesetzt
+e.e_evcc_pw_da=Administratorpasswort war schon gesetzt
+e.e_evcc_vorgaenge=Ladevorgänge in evcc: {n}
+
+# ── Einrichter: pruefen ──────────────────────────────────────────────────────
+e.p_version=Version {version}
+e.p_uebersicht=Übersicht mit {n} Zählern
+e.p_evcc_adresse=evcc-Adresse http://evcc:7070
+e.p_wetter=Wetterabgleich an (Ort {ort})
+e.p_integration=Integration geladen
+e.p_extra=keine Integrationen mit Weg nach außen (met, radio_browser, google_translate)
+e.p_analytics=Analytics aus
+e.p_sensoren=Sensoren der Integration = Energietracker ({n} Entitäten)
+e.p_dashboard=Dashboard aus der Vorlage, alle Platzhalter ersetzt
+e.p_dashboard_sprache=… in der Sprache des Hauses ({sprache})
+e.p_startseite=… und Startseite für alle
+e.p_seitenleiste=Energietracker in der Seitenleiste
+e.p_energie=Energie-Dashboard ohne Befund
+e.p_evcc_vorgaenge=Ladevorgänge des Haushalts in evcc ({n})
+e.p_evcc_vorgaenge_soll=Ladevorgänge des Haushalts in evcc ({n}, angelegt {soll})
+e.p_evcc_live=Live-Anzeige: {titel}, Ladepunkt {ladepunkte}
+e.p_w_sonne=Sonne in evcc
+e.p_film=Film: Mittagssonne in evcc (PV {w} W)
+e.p_film_laedt=Ladepunkt {titel}: lädt mit {w} W
+e.p_film_laedt_nicht=Ladepunkt {titel}: lädt noch nicht (evcc schaltet nach rund einer Minute Überschuss zu)
+e.p_ki_werkzeug=Werkzeugserver „energietracker“ (KI-Schnittstelle) eingetragen
+e.p_ki_erreicht=Open WebUI erreicht die KI-Schnittstelle
+e.p_ki_modelle=Modelle aus dem Ollama des Rechners: {n}
+e.p_ki_keine=keine Modelle: Ollama läuft nicht auf dem Rechner (Port 11434) oder hat kein Modell
+e.p_abgleich=Abgleich der Zahlen
+e.p_abgleich_exit=Exit {code}
+e.p_abgleich_sprache=Der Abgleich kommt aus tools/demohaus.mjs des App-Repos.
+e.p_werkzeug_fehlt=tools/demohaus.mjs fehlt: nur die eigenen Prüfungen
+
+# ── Einrichter: Fehler aus den Bausteinen ────────────────────────────────────
+e.d_pruefsummen_fehlen=Prüfsummen fehlen in daten.sha256 für {liste}
+e.d_pruefsumme_falsch={datei}: Prüfsumme falsch ({ist}… statt {soll}…)
+e.d_pfad=Pfad nicht erlaubt: {pfad}
+e.d_zip_ende=ZIP: Ende des Verzeichnisses fehlt
+e.d_zip_kaputt=ZIP: Verzeichnis beschädigt
+e.d_zip_pfade=energietracker.zip: Pfade nicht erlaubt: {liste}
+e.d_zip_manifest=energietracker.zip: manifest.json fehlt
+e.d_zip_version=energietracker.zip: Version {ist} statt {soll}
+e.d_vorlage_lokal_fehlt=examples/{datei} fehlt im lokalen Checkout (DEMOHAUS_QUELLE_INTEGRATION)
+e.d_ref_kein_commit=DASHBOARD_REF ist kein Commit: {ref}
+e.d_vorlage_pruefsumme_fehlt=Prüfsumme für examples/{datei} fehlt in versions.env
+e.d_vorlage_fehlt=Dashboard-Vorlage {datei} fehlt (erst ./demohaus up)
+e.d_daten_fehlen=Daten fehlen: demo-data/demohaus/{datei}
+e.d_werkzeug_fehlt=tools/demohaus.mjs fehlt in der Quelle
+e.d_nicht_geschrieben=ausrichten hat {datei} nicht geschrieben
+e.d_export_fehlt=tools/demohaus.mjs exportiert {name} nicht
+e.c_platzhalter=evcc.yaml: Platzhalter offen: {liste}
+e.c_zeit=Zeitpunkt nicht lesbar: {wert}
+e.c_passwort=evcc: Passwort nicht gesetzt (HTTP {status} {text})
+e.b_ws_zeit=Websocket: keine Anmeldung in 30 s
+e.b_ws_abgelehnt=Websocket: Anmeldung abgelehnt
+e.b_ws_fehler=Websocket-Fehler
+e.b_ws_zu=Websocket geschlossen
+e.b_ws_antwort={typ}: keine Antwort in {s} s
+e.b_anmeldung=Anmeldung {benutzer} abgelehnt ({info})
+e.b_token=kein Zugangstoken für {benutzer} (HTTP {status})
+e.b_benutzer=Einrichtung: Benutzer nicht angelegt (HTTP {status})
+e.b_kein_token=Einrichtung: kein Zugangstoken

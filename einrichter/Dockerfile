@@ -5,6 +5,7 @@ WORKDIR /app
 COPY main.mjs pforte.mjs daten.sha256 ./
 COPY lib/ ./lib/
 COPY evcc/ ./evcc/
+COPY texte/ ./texte/
 # node:sqlite ist in Node 24 noch „experimentell“; die Warnung dazu stört nur die Ausgabe
 ENV NODE_OPTIONS=--disable-warning=ExperimentalWarning \
     TZ=Europe/Berlin

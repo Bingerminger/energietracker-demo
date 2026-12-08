@@ -1,30 +1,60 @@
 #!/usr/bin/env bash
-# Meldungen mit deutschen Anführungszeichen („…“) sind gewollt
-# shellcheck disable=SC1111
 # Demohaus: Home Assistant, Integration „Energietracker“, Energietracker und evcc mit einem Demohaushalt,
 # fertig eingerichtet, mit einem Befehl. Läuft auf Linux (x86_64, arm64, auch Raspberry Pi OS 64 bit) und macOS
 # (Docker Desktop, OrbStack). Auf dem Rechner braucht es nur Docker mit Compose v2; alles andere läuft in Containern.
-#
-#   ./demohaus up [--ki] [--lan] [--sprache de|en]   aufbauen, einrichten, prüfen, Zugänge ausgeben
-#   ./demohaus check                                 stimmen App, Sensoren, evcc und Statistik überein?
-#   ./demohaus status                                laufende Dienste und Adressen
-#   ./demohaus zugang                                Adressen, Benutzer und Passwörter
-#   ./demohaus down [--alles]                        anhalten; --alles entfernt auch Daten, Netz und .env
+# Hilfe: ./demohaus (ohne Befehl). Alle Meldungen stehen in einrichter/texte/de.txt und en.txt (Funktion t).
 #
 # Umgebung (optional): DEMOHAUS_PORT_HA (18123), DEMOHAUS_PORT_ET (18080), DEMOHAUS_PORT_EVCC (17070),
-# DEMOHAUS_PORT_KI (13000), DEMOHAUS_HOST (Adresse im Heimnetz für --lan), DEMOHAUS_QUELLE (lokaler Checkout
-# des App-Repos statt der Daten von GitHub, nur Entwicklung).
+# DEMOHAUS_PORT_KI (13000), DEMOHAUS_HOST (Adresse im Heimnetz für --lan). Nur Entwicklung: DEMOHAUS_QUELLE
+# (lokaler Checkout des App-Repos statt der Daten von GitHub), DEMOHAUS_QUELLE_INTEGRATION (lokaler Checkout der
+# Integration statt der Dashboard-Vorlagen von GitHub).
 set -euo pipefail
 
 DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PROJEKT=energietracker-demo
 ENVDATEI="$DIR/.env"
+TEXTE="$DIR/einrichter/texte"
 START=$SECONDS
 
-say()  { printf '%s\n' "$*"; }
-ok()   { printf '  \342\234\223 %s\n' "$*"; }
-info() { printf '  \302\267 %s\n' "$*"; }
-fail() { printf '\n\342\234\227 %s\n' "$*" >&2; exit 1; }
+# Wert aus einer KEY=WERT-Datei (ohne sie auszuführen)
+wert() { # Datei, Schlüssel
+    local k v
+    [ -f "$1" ] || return 0
+    while IFS='=' read -r k v || [ -n "$k" ]; do
+        if [ "$k" = "$2" ]; then printf '%s' "$v"; return 0; fi
+    done < "$1"
+}
+
+# ── Texte: Sprache aus --sprache, sonst aus LC_ALL/LC_MESSAGES/LANG (de* = Deutsch, sonst Englisch) ──────
+sprache_der_umgebung() {
+    case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in de|de_*|de-*|de.*) printf 'de' ;; *) printf 'en' ;; esac
+}
+MSPRACHE=$(sprache_der_umgebung)
+
+# t <schlüssel> [name=wert …]: Text aus einrichter/texte/<sprache>.txt, {name} ersetzt, \n als Zeilenumbruch
+t() {
+    local s a n v
+    s=$(wert "$TEXTE/$MSPRACHE.txt" "$1")
+    [ -n "$s" ] || s=$(wert "$TEXTE/en.txt" "$1")
+    [ -n "$s" ] || s="[$1]"
+    shift
+    for a in "$@"; do
+        n=${a%%=*}; v=${a#*=}
+        s=${s//\{$n\}/"$v"}
+    done
+    printf '%b' "$s"
+}
+
+say()   { printf '%s\n' "$*"; }
+ok()    { printf '  \342\234\223 %s\n' "$*"; }
+nok()   { printf '  \342\234\227 %s\n' "$*"; }
+info()  { printf '  \302\267 %s\n' "$*"; }
+fail()  { printf '\n\342\234\227 %s\n' "$*" >&2; exit 1; }
+sayt()  { say "$(t "$@")"; }
+okt()   { ok "$(t "$@")"; }
+nokt()  { nok "$(t "$@")"; }
+infot() { info "$(t "$@")"; }
+failt() { fail "$(t "$@")"; }
 
 dc() {
     if [ -f "$ENVDATEI" ]; then
@@ -42,19 +72,10 @@ dcr() {
     if [ "$LEISE" = 1 ]; then dc --progress quiet "$@"; else dc "$@"; fi
 }
 
-# Wert aus einer KEY=WERT-Datei (ohne sie auszuführen)
-wert() { # Datei, Schlüssel
-    local k v
-    [ -f "$1" ] || return 0
-    while IFS='=' read -r k v || [ -n "$k" ]; do
-        if [ "$k" = "$2" ]; then printf '%s' "$v"; return 0; fi
-    done < "$1"
-}
-
 zufall() { # 20 Zeichen A-Z a-z 0-9
     local s
     s=$(head -c 600 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-20)
-    [ "${#s}" -eq 20 ] || fail "Zufallswert nicht erzeugt"
+    [ "${#s}" -eq 20 ] || failt sh.zufall
     printf '%s' "$s"
 }
 
@@ -75,36 +96,36 @@ lan_adresse() {
 # ── Vorprüfung ──────────────────────────────────────────────────────────────
 vorpruefen() {
     local v haupt arch mem frei ordner
-    command -v docker >/dev/null 2>&1 || fail "Docker fehlt. Installieren: https://docs.docker.com/get-docker/ (Linux: Docker Engine, macOS: Docker Desktop oder OrbStack)"
-    docker info >/dev/null 2>&1 || fail "Docker läuft nicht (oder dieser Benutzer darf es nicht benutzen). Docker starten; unter Linux ggf. Benutzer in die Gruppe „docker“."
+    command -v docker >/dev/null 2>&1 || failt sh.docker_fehlt
+    docker info >/dev/null 2>&1 || failt sh.docker_aus
     v=$(docker compose version --short 2>/dev/null || true)
-    [ -n "$v" ] || fail "Docker Compose v2 fehlt (Befehl „docker compose“). Linux: Paket docker-compose-plugin."
+    [ -n "$v" ] || failt sh.compose_fehlt
     haupt=${v#v}; haupt=${haupt%%.*}
-    [ "$haupt" -ge 2 ] 2>/dev/null || fail "Docker Compose $v ist zu alt, nötig ist v2 oder neuer."
-    ok "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null), Compose $v"
+    [ "$haupt" -ge 2 ] 2>/dev/null || failt sh.compose_alt "version=$v"
+    okt sh.docker_ok "docker=$(docker version --format '{{.Server.Version}}' 2>/dev/null)" "compose=$v"
     arch=$(docker info --format '{{.Architecture}}' 2>/dev/null || uname -m)
     case "$arch" in
-        x86_64|amd64|aarch64|arm64) ok "Architektur $arch" ;;
-        *) fail "Architektur $arch wird nicht unterstützt (nur 64 bit: x86_64 oder arm64; Raspberry Pi: Raspberry Pi OS 64 bit)." ;;
+        x86_64|amd64|aarch64|arm64) okt sh.arch_ok "arch=$arch" ;;
+        *) failt sh.arch_falsch "arch=$arch" ;;
     esac
     mem=$(docker info --format '{{.MemTotal}}' 2>/dev/null || echo 0)
     mem=$((mem / 1024 / 1024))
     if [ "$mem" -gt 0 ] && [ "$mem" -lt 1800 ]; then
-        fail "Docker hat nur $mem MB Arbeitsspeicher; das Demohaus braucht mindestens 2 GB (Docker Desktop: Einstellungen → Ressourcen)."
+        failt sh.speicher_wenig "mb=$mem"
     elif [ "$mem" -gt 0 ] && [ "$mem" -lt 3500 ]; then
-        info "Docker hat $mem MB Arbeitsspeicher; das reicht knapp (ohne --ki)"
+        infot sh.speicher_knapp "mb=$mem"
     else
-        ok "Arbeitsspeicher für Docker: $mem MB"
+        okt sh.speicher_ok "mb=$mem"
     fi
     ordner=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)
     [ -d "$ordner" ] || ordner="$HOME"
     frei=$(df -Pk "$ordner" 2>/dev/null | awk 'NR==2 {print int($4/1024/1024)}')
     if [ -n "$frei" ] && [ "$frei" -lt 3 ]; then
-        fail "Nur $frei GB frei auf dem Laufwerk von Docker; nötig sind rund 5 GB (Images) plus Daten."
+        failt sh.platz_wenig "gb=$frei"
     elif [ -n "$frei" ] && [ "$frei" -lt 6 ]; then
-        info "$frei GB frei; die Images brauchen rund 5 GB"
+        infot sh.platz_knapp "gb=$frei"
     else
-        ok "Platz: ${frei:-?} GB frei"
+        okt sh.platz_ok "gb=${frei:-?}"
     fi
 }
 
@@ -120,10 +141,14 @@ ports_pruefen() {
         esac
         case "$laeuft" in *" $dienst "*) continue ;; esac
         if port_belegt "$p"; then
-            fail "Port $p ist schon belegt. Anderen wählen, z. B. DEMOHAUS_PORT_$name=$((p + 1)) ./demohaus up"
+            failt sh.port_belegt "port=$p" "name=$name" "vorschlag=$((p + 1))"
         fi
     done
-    ok "Ports frei: Home Assistant $PORT_HA, Energietracker $PORT_ET, evcc $PORT_EVCC$( [ "$KI" = 1 ] && printf ', Open WebUI %s' "$PORT_KI" )"
+    if [ "$KI" = 1 ]; then
+        okt sh.ports_frei_ki "ha=$PORT_HA" "et=$PORT_ET" "evcc=$PORT_EVCC" "ki=$PORT_KI"
+    else
+        okt sh.ports_frei "ha=$PORT_HA" "et=$PORT_ET" "evcc=$PORT_EVCC"
+    fi
 }
 
 # ── .env: Zugänge (bei jedem neuen Aufbau zufällig) und Einstellungen ───────
@@ -132,9 +157,12 @@ env_schreiben() {
     ha_pw=$(wert "$ENVDATEI" HA_PASSWORT); [ -n "$ha_pw" ] || ha_pw=$(zufall)
     evcc_pw=$(wert "$ENVDATEI" EVCC_PASSWORT); [ -n "$evcc_pw" ] || evcc_pw=$(zufall)
     et_pw=$(wert "$ENVDATEI" ET_PASSWORT)
+    # Ein schon eingerichtetes Haus behält seine Sprache; ein neues nimmt --sprache, sonst die Sprache der Umgebung
     alt_sprache=$(wert "$ENVDATEI" DEMOHAUS_SPRACHE)
-    if [ -n "$alt_sprache" ] && [ "$alt_sprache" != "$SPRACHE" ]; then
-        info "Das Demohaus ist schon in der Sprache „$alt_sprache“ eingerichtet; die bleibt. Für „$SPRACHE“: ./demohaus down --alles, dann ./demohaus up --sprache $SPRACHE"
+    if [ -n "$alt_sprache" ]; then
+        if [ -n "$SPRACHE_ARG" ] && [ "$alt_sprache" != "$SPRACHE_ARG" ]; then
+            infot sh.sprache_bleibt "alt=$alt_sprache" "neu=$SPRACHE_ARG"
+        fi
         SPRACHE=$alt_sprache
     fi
     bind=127.0.0.1; host=127.0.0.1
@@ -143,7 +171,7 @@ env_schreiben() {
         # Netz die Ersteinrichtung von Home Assistant oder das Passwort von evcc an sich nehmen
         [ "$BIND_LAN" = 1 ] && bind=0.0.0.0
         host=${DEMOHAUS_HOST:-$(lan_adresse)}
-        [ -n "$host" ] || fail "Adresse im Heimnetz nicht gefunden; mit DEMOHAUS_HOST=<IP> ./demohaus up --lan angeben."
+        [ -n "$host" ] || failt sh.lan_adresse
         [ -n "$et_pw" ] || et_pw=$(zufall)
     fi
     anc="http://127.0.0.1:$PORT_HA http://localhost:$PORT_HA"
@@ -165,72 +193,74 @@ env_schreiben() {
 
 zugang_zeigen() {
     local host
-    [ -f "$ENVDATEI" ] || fail "Kein Demohaus eingerichtet (.env fehlt). Erst ./demohaus up"
+    [ -f "$ENVDATEI" ] || failt sh.keine_env
     host=$(wert "$ENVDATEI" DEMOHAUS_HOST)
     say ""
-    say "Demohaus $(wert "$DIR/versions.env" DEMOHAUS_VERSION)"
-    say "  Home Assistant   http://$host:$(wert "$ENVDATEI" DEMOHAUS_PORT_HA)   Benutzer $(wert "$ENVDATEI" HA_BENUTZER), Passwort $(wert "$ENVDATEI" HA_PASSWORT)"
-    say "                   (Startseite „Demohaus“ aus der Vorlage der Integration, Energietracker in der Seitenleiste, Energie-Dashboard)"
+    sayt sh.zugang_titel "version=$(wert "$DIR/versions.env" DEMOHAUS_VERSION)"
+    sayt sh.zugang_ha "url=http://$host:$(wert "$ENVDATEI" DEMOHAUS_PORT_HA)" "benutzer=$(wert "$ENVDATEI" HA_BENUTZER)" \
+        "passwort=$(wert "$ENVDATEI" HA_PASSWORT)"
+    sayt sh.zugang_ha_was
     if [ -n "$(wert "$ENVDATEI" ET_PASSWORT)" ]; then
-        say "  Energietracker   http://$host:$(wert "$ENVDATEI" DEMOHAUS_PORT_ET)   Passwort $(wert "$ENVDATEI" ET_PASSWORT)"
+        sayt sh.zugang_et_passwort "url=http://$host:$(wert "$ENVDATEI" DEMOHAUS_PORT_ET)" "passwort=$(wert "$ENVDATEI" ET_PASSWORT)"
     else
-        say "  Energietracker   http://$host:$(wert "$ENVDATEI" DEMOHAUS_PORT_ET)   (ohne Anmeldung, nur von diesem Rechner)"
+        sayt sh.zugang_et_offen "url=http://$host:$(wert "$ENVDATEI" DEMOHAUS_PORT_ET)"
     fi
-    say "  evcc             http://$host:$(wert "$ENVDATEI" DEMOHAUS_PORT_EVCC)   Administratorpasswort $(wert "$ENVDATEI" EVCC_PASSWORT)"
+    sayt sh.zugang_evcc "url=http://$host:$(wert "$ENVDATEI" DEMOHAUS_PORT_EVCC)" "passwort=$(wert "$ENVDATEI" EVCC_PASSWORT)"
     if [ "$(wert "$ENVDATEI" DEMOHAUS_KI)" = 1 ]; then
-        say "  Open WebUI       http://$host:$(wert "$ENVDATEI" DEMOHAUS_PORT_KI)   (Ollama des Rechners, Werkzeug „energietracker“)"
+        sayt sh.zugang_ki "url=http://$host:$(wert "$ENVDATEI" DEMOHAUS_PORT_KI)"
     fi
     if [ "$(wert "$ENVDATEI" DEMOHAUS_FILM)" = 1 ]; then
-        say "  Film             evcc zeigt einen klaren Mittag, das Auto lädt mit Sonne (zurück zur Uhrzeit: ./demohaus up)"
+        sayt sh.zugang_film
     fi
-    say "  Zugänge stehen nur in $ENVDATEI (Rechte 600) und gelten nur für dieses Demohaus."
+    sayt sh.zugang_datei "datei=$ENVDATEI"
 }
 
 # ── Befehle ─────────────────────────────────────────────────────────────────
 cmd_up() {
-    local quelle schluessel werkzeug vorlage vorlage_lokal
-    say "Demohaus $(wert "$DIR/versions.env" DEMOHAUS_VERSION): Energietracker $(wert "$DIR/versions.env" ET_VERSION), Home Assistant $(wert "$DIR/versions.env" HA_VERSION), Integration $(wert "$DIR/versions.env" INTEGRATION_VERSION), evcc $(wert "$DIR/versions.env" EVCC_VERSION)"
+    local quelle schluessel werkzeug vorlage vorlage_lokal v
+    v="$DIR/versions.env"
+    sayt sh.kopf "demohaus=$(wert "$v" DEMOHAUS_VERSION)" "et=$(wert "$v" ET_VERSION)" "ha=$(wert "$v" HA_VERSION)" \
+        "integration=$(wert "$v" INTEGRATION_VERSION)" "evcc=$(wert "$v" EVCC_VERSION)"
     if [ "$LAN" = 1 ] && [ "$KI" = 1 ]; then
-        fail "--ki geht nur ohne --lan (Open WebUI läuft im Demohaus ohne eigene Anmeldung)."
+        failt sh.ki_lan
     fi
     say ""
-    say "== Vorprüfung"
+    sayt sh.a_vorpruefung
     vorpruefen
     ports_pruefen
     env_schreiben
     if [ "$LAN" = 1 ]; then
         say ""
-        say "  ACHTUNG --lan: Home Assistant, Energietracker und evcc sind für JEDES Gerät im Heimnetz erreichbar"
-        say "  (http://$(wert "$ENVDATEI" DEMOHAUS_HOST):…). Die Zugänge schützen nur mit den Passwörtern aus .env."
-        say "  Nur in einem vertrauenswürdigen Netz verwenden, danach ./demohaus down."
+        sayt sh.lan_warnung "host=$(wert "$ENVDATEI" DEMOHAUS_HOST)"
     fi
+    [ "$FILM" = 1 ] && infot sh.film
 
     say ""
-    say "== Images (feste Versionen mit Digest)"
+    sayt sh.a_images
     if ! dc pull --quiet energietracker homeassistant evcc; then
-        fail "Images nicht geladen. Netz prüfen; bei „error getting credentials“ die Anmeldung von Docker entsperren (docker login) und erneut ./demohaus up."
+        failt sh.images_fehler
     fi
     if [ "$KI" = 1 ] && ! dc --profile ki pull --quiet open-webui; then
-        fail "Image von Open WebUI nicht geladen."
+        failt sh.images_ki_fehler
     fi
-    dc --profile werkzeug build --quiet einrichter >/dev/null || fail "Einrichter nicht gebaut (Image node:$(wert "$DIR/versions.env" NODE_TAG))."
-    ok "Images da"
+    dc --profile werkzeug build --quiet einrichter >/dev/null || failt sh.einrichter_fehler "tag=$(wert "$v" NODE_TAG)"
+    okt sh.images_ok
 
     say ""
-    say "== Vorbereiten (Daten, Integration, evcc)"
+    sayt sh.a_vorbereiten
     quelle=${DEMOHAUS_QUELLE:-}
     if [ -n "$quelle" ]; then
-        [ -d "$quelle" ] || fail "DEMOHAUS_QUELLE=$quelle ist kein Ordner."
-        info "Daten aus dem lokalen Checkout $quelle (Entwicklung)"
+        [ -d "$quelle" ] || failt sh.quelle_kein_ordner "quelle=$quelle"
+        infot sh.quelle_lokal "quelle=$quelle"
         set --
         while IFS= read -r werkzeug; do
             case "$werkzeug" in ''|'#'*) continue ;; esac
             werkzeug=${werkzeug#*  }
             [ -e "$quelle/$werkzeug" ] && set -- "$@" "$werkzeug"
         done < "$DIR/einrichter/daten.sha256"
-        [ "$#" -gt 0 ] || fail "In $quelle fehlen die Dateien aus einrichter/daten.sha256."
+        [ "$#" -gt 0 ] || failt sh.quelle_leer "quelle=$quelle"
         COPYFILE_DISABLE=1 tar -C "$quelle" -cf - "$@" | dcr --profile werkzeug run --rm -T einrichter quelle-laden \
-            || fail "Daten aus $quelle nicht übernommen."
+            || failt sh.quelle_fehler "quelle=$quelle"
     fi
     # Dashboard-Vorlagen aus einem lokalen Checkout der Integration (nur Entwicklung, gilt nur für diesen Lauf;
     # ohne die Variable lädt der Einrichter sie zum Commit DASHBOARD_REF von GitHub und prüft die Prüfsumme)
@@ -238,58 +268,58 @@ cmd_up() {
     vorlage_lokal=0
     if [ -n "$vorlage" ]; then
         [ -f "$vorlage/examples/dashboard.yaml" ] && [ -f "$vorlage/examples/dashboard.de.yaml" ] \
-            || fail "DEMOHAUS_QUELLE_INTEGRATION=$vorlage: examples/dashboard.yaml und examples/dashboard.de.yaml fehlen."
-        info "Dashboard-Vorlagen aus dem lokalen Checkout $vorlage (Entwicklung)"
+            || failt sh.vorlage_fehlt "quelle=$vorlage"
+        infot sh.vorlage_lokal "quelle=$vorlage"
         COPYFILE_DISABLE=1 tar -C "$vorlage" -cf - examples/dashboard.yaml examples/dashboard.de.yaml \
-            | dcr --profile werkzeug run --rm -T einrichter vorlage-laden || fail "Vorlagen aus $vorlage nicht übernommen."
+            | dcr --profile werkzeug run --rm -T einrichter vorlage-laden || failt sh.vorlage_fehler "quelle=$vorlage"
         vorlage_lokal=1
     fi
     dcr --profile werkzeug run --rm -e DEMOHAUS_VORLAGE_LOKAL="$vorlage_lokal" einrichter vorbereiten \
-        || fail "Vorbereitung fehlgeschlagen (siehe oben). Erneut: ./demohaus up · Aufräumen: ./demohaus down --alles"
+        || failt sh.vorbereiten_fehler
 
     say ""
-    say "== Dienste starten"
+    sayt sh.a_start
     dc up -d --remove-orphans energietracker homeassistant evcc pforte >/dev/null 2>&1 || dc up -d --remove-orphans energietracker homeassistant evcc pforte \
-        || fail "Dienste nicht gestartet (siehe oben)."
-    ok "Energietracker, Home Assistant, evcc, Pforte"
+        || failt sh.start_fehler
+    okt sh.start_ok
 
     say ""
-    say "== Einrichten (wie ein Nutzer, über die Schnittstellen)"
-    dcr --profile werkzeug run --rm einrichter einrichten || fail "Einrichtung fehlgeschlagen (siehe oben). Erneut: ./demohaus up (macht weiter, wo es aufhörte) · Aufräumen: ./demohaus down --alles"
+    sayt sh.a_einrichten
+    dcr --profile werkzeug run --rm einrichter einrichten || failt sh.einrichten_fehler
 
     if [ "$LAN" = 1 ]; then
         BIND_LAN=1
         env_schreiben
-        dc up -d energietracker pforte >/dev/null 2>&1 || dc up -d energietracker pforte || fail "Ports fürs Heimnetz nicht geöffnet."
-        ok "Zugänge gesetzt, jetzt im Heimnetz erreichbar (http://$(wert "$ENVDATEI" DEMOHAUS_HOST):…)"
+        dc up -d energietracker pforte >/dev/null 2>&1 || dc up -d energietracker pforte || failt sh.lan_fehler
+        okt sh.lan_ok "host=$(wert "$ENVDATEI" DEMOHAUS_HOST)"
     fi
 
     if [ "$KI" = 1 ]; then
         say ""
-        say "== Open WebUI (--ki)"
-        schluessel=$(dcr --profile werkzeug run --rm -T einrichter geheimnis et-kikey) || fail "Schlüssel für Open WebUI fehlt."
+        sayt sh.a_ki
+        schluessel=$(dcr --profile werkzeug run --rm -T einrichter geheimnis et-kikey) || failt sh.ki_schluessel
         # Werkzeugserver wie in docs/anleitungen/ki-assistent.md des Energietrackers (Schritt 4)
         DEMOHAUS_KI_WERKZEUG=$(printf '[{"type":"mcp","url":"http://energietracker/api/mcp","spec_type":"url","spec":"","path":"openapi.json","auth_type":"bearer","key":"%s","info":{"id":"energietracker","name":"","description":"energietracker"},"config":{"enable":true}}]' "$schluessel")
         export DEMOHAUS_KI_WERKZEUG
-        dc --profile ki up -d open-webui >/dev/null 2>&1 || dc --profile ki up -d open-webui || fail "Open WebUI nicht gestartet."
-        port_belegt 11434 || info "Ollama antwortet nicht auf 127.0.0.1:11434; Open WebUI zeigt dann keine Modelle"
-        ok "Open WebUI gestartet"
+        dc --profile ki up -d open-webui >/dev/null 2>&1 || dc --profile ki up -d open-webui || failt sh.ki_start
+        port_belegt 11434 || infot sh.ki_ollama
+        okt sh.ki_ok
     fi
 
     say ""
-    say "== Prüfen"
+    sayt sh.a_pruefen
     if dcr --profile werkzeug run --rm einrichter pruefen; then
-        PRUEFUNG=grün
+        PRUEFUNG=gruen
     else
         PRUEFUNG=rot
     fi
     netz_pruefen || PRUEFUNG=rot
     zugang_zeigen
     say ""
-    if [ "$PRUEFUNG" = grün ]; then
-        say "Demohaus bereit nach $((SECONDS - START)) s."
+    if [ "$PRUEFUNG" = gruen ]; then
+        sayt sh.bereit "s=$((SECONDS - START))"
     else
-        say "Demohaus läuft nach $((SECONDS - START)) s, aber die Prüfung ist ROT (siehe oben). ./demohaus check wiederholt sie."
+        sayt sh.rot "s=$((SECONDS - START))"
         exit 1
     fi
 }
@@ -299,24 +329,24 @@ cmd_up() {
 netz_pruefen() {
     local rc=0
     if ! dc exec -T homeassistant curl -sf -m 5 -o /dev/null http://energietracker/api/health >/dev/null 2>&1; then
-        printf '  \342\234\227 Netzprobe Home Assistant ungültig: erreicht nicht einmal den Energietracker\n'; rc=1
+        nokt sh.netz_ha_ungueltig; rc=1
     elif dc exec -T homeassistant curl -s -m 5 -o /dev/null https://github.com >/dev/null 2>&1; then
-        printf '  \342\234\227 Home Assistant erreicht das Internet (sollte nur im internen Netz „haus“ hängen)\n'; rc=1
+        nokt sh.netz_ha_aussen; rc=1
     else
-        ok "Home Assistant ohne Weg nach außen (erreicht den Energietracker, nicht github.com)"
+        okt sh.netz_ha_ok
     fi
     if ! dc exec -T evcc wget -q -T 5 -O /dev/null http://energietracker/api/health >/dev/null 2>&1; then
-        printf '  \342\234\227 Netzprobe evcc ungültig: erreicht nicht einmal den Energietracker\n'; rc=1
+        nokt sh.netz_evcc_ungueltig; rc=1
     elif dc exec -T evcc wget -q -T 5 -O /dev/null https://github.com >/dev/null 2>&1; then
-        printf '  \342\234\227 evcc erreicht das Internet (sollte nur im internen Netz „haus“ hängen)\n'; rc=1
+        nokt sh.netz_evcc_aussen; rc=1
     else
-        ok "evcc ohne Weg nach außen (erreicht den Energietracker, nicht github.com)"
+        okt sh.netz_evcc_ok
     fi
     return "$rc"
 }
 
 cmd_check() {
-    [ -f "$ENVDATEI" ] || fail "Kein Demohaus eingerichtet (.env fehlt). Erst ./demohaus up"
+    [ -f "$ENVDATEI" ] || failt sh.keine_env
     local rc=0
     dcr --profile werkzeug run --rm einrichter pruefen || rc=1
     netz_pruefen || rc=1
@@ -336,29 +366,31 @@ cmd_down() {
         # Das Image des Einrichters trägt einen eigenen Namen (image: in compose.yml); „--rmi local“ lässt solche
         # Images stehen (CI auf ubuntu-24.04-arm, 08.12.2026). Es gehört nur dem Demohaus, also hier entfernen.
         for b in $(docker images --format '{{.Repository}}:{{.Tag}}' 'energietracker-demo/*'); do
-            docker image rm "$b" >/dev/null 2>&1 || info "Image $b ließ sich nicht entfernen"
+            docker image rm "$b" >/dev/null 2>&1 || infot sh.down_image "image=$b"
         done
         rm -f "$ENVDATEI" "$ENVDATEI.neu"
-        ok "Container, Volumes (Daten), Netze, Einrichter-Image und .env entfernt"
+        okt sh.down_alles
         bilder=""
         for b in $(dc --profile ki config --images 2>/dev/null); do
             case "$b" in energietracker-demo/*) continue ;; esac
             if docker image inspect "$b" >/dev/null 2>&1; then bilder="$bilder $b"; fi
         done
         if [ -n "$bilder" ]; then
-            info "Die geladenen Images bleiben (andere Projekte nutzen sie vielleicht mit). Entfernen mit:"
+            infot sh.down_images
             info "docker image rm$bilder"
         fi
     else
         dc --profile werkzeug --profile ki down --remove-orphans
-        ok "angehalten; Daten bleiben (./demohaus up startet wieder, ./demohaus down --alles entfernt alles)"
+        okt sh.down_ok
     fi
 }
+
+hilfe() { t sh.hilfe; printf '\n'; }
 
 # ── Argumente ───────────────────────────────────────────────────────────────
 BEFEHL=${1:-}
 [ "$#" -gt 0 ] && shift
-KI=0; LAN=0; ALLES=0; SPRACHE=de; BIND_LAN=0
+KI=0; LAN=0; ALLES=0; SPRACHE_ARG=""; BIND_LAN=0
 # Für Bilder und Filme (README „Für Bilder und Filme“, bewusst nicht in der Hilfe): up --film oder DEMOHAUS_FILM=1
 # zeigt in evcc einen klaren Mittag, unabhängig von der Uhrzeit. Gilt bis zum nächsten up ohne den Schalter.
 case "${DEMOHAUS_FILM:-0}" in 1|true|ja|yes|on) FILM=1 ;; *) FILM=0 ;; esac
@@ -368,20 +400,24 @@ while [ "$#" -gt 0 ]; do
         --ki) KI=1 ;;
         --lan) LAN=1 ;;
         --alles) ALLES=1 ;;
-        --sprache) [ "$#" -ge 2 ] || fail "--sprache braucht de oder en"; SPRACHE=$2; shift ;;
-        --sprache=*) SPRACHE=${1#*=} ;;
-        *) fail "Unbekannte Option: $1" ;;
+        --sprache) [ "$#" -ge 2 ] || failt sh.sprache_wert; SPRACHE_ARG=$2; shift ;;
+        --sprache=*) SPRACHE_ARG=${1#*=} ;;
+        *) failt sh.option_unbekannt "option=$1" ;;
     esac
     shift
 done
-case "$SPRACHE" in de|en) ;; *) fail "--sprache: de oder en" ;; esac
+case "$SPRACHE_ARG" in ''|de|en) ;; *) failt sh.sprache_wert ;; esac
+# Meldungen in der Sprache von --sprache, sonst der Umgebung; ein neues Haus ebenso (ein bestehendes behält seine)
+[ -n "$SPRACHE_ARG" ] && MSPRACHE=$SPRACHE_ARG
+SPRACHE=${SPRACHE_ARG:-$MSPRACHE}
+export DEMOHAUS_MELDUNGEN=$MSPRACHE
 PORT_HA=${DEMOHAUS_PORT_HA:-$(wert "$ENVDATEI" DEMOHAUS_PORT_HA)}; PORT_HA=${PORT_HA:-18123}
 PORT_ET=${DEMOHAUS_PORT_ET:-$(wert "$ENVDATEI" DEMOHAUS_PORT_ET)}; PORT_ET=${PORT_ET:-18080}
 PORT_EVCC=${DEMOHAUS_PORT_EVCC:-$(wert "$ENVDATEI" DEMOHAUS_PORT_EVCC)}; PORT_EVCC=${PORT_EVCC:-17070}
 PORT_KI=${DEMOHAUS_PORT_KI:-$(wert "$ENVDATEI" DEMOHAUS_PORT_KI)}; PORT_KI=${PORT_KI:-13000}
 for p in "$PORT_HA" "$PORT_ET" "$PORT_EVCC" "$PORT_KI"; do
-    case "$p" in ''|*[!0-9]*) fail "Port „$p“ ist keine Zahl" ;; esac
-    [ "$p" -ge 1024 ] && [ "$p" -le 65535 ] || fail "Port $p außerhalb 1024–65535"
+    case "$p" in ''|*[!0-9]*) failt sh.port_zahl "port=$p" ;; esac
+    [ "$p" -ge 1024 ] && [ "$p" -le 65535 ] || failt sh.port_bereich "port=$p"
 done
 PRUEFUNG=""
 if docker compose --progress quiet version >/dev/null 2>&1; then LEISE=1; fi
@@ -395,6 +431,6 @@ case "$BEFEHL" in
     status) cmd_status ;;
     zugang) zugang_zeigen ;;
     down) cmd_down ;;
-    '') sed -n '4,16p' "$0" | sed 's/^# \{0,1\}//' ;;
-    *) printf 'Unbekannter Befehl: %s\n\n' "$BEFEHL" >&2; sed -n '4,16p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+    ''|-h|--help|hilfe|help) hilfe ;;
+    *) printf '%s\n\n' "$(t sh.befehl_unbekannt "befehl=$BEFEHL")" >&2; hilfe >&2; exit 2 ;;
 esac

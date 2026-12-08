@@ -43,12 +43,17 @@ jobs:
         run: node werkzeug/digests.mjs --pruefen
 
   haus:
-    name: Demohaus auf ${{ matrix.runner }}
+    name: Demohaus auf ${{ matrix.runner }} (${{ matrix.sprache }})
     needs: werkzeug
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, ubuntu-24.04-arm]
+        # beide Sprachen (Haus, Dashboard-Vorlage, Meldungen), je auf einer Architektur
+        include:
+          - runner: ubuntu-latest
+            sprache: de
+          - runner: ubuntu-24.04-arm
+            sprache: en
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
@@ -83,11 +88,11 @@ jobs:
           if [ -d app ]; then export DEMOHAUS_QUELLE="$PWD/app"; fi
           if [ -d integration ]; then export DEMOHAUS_QUELLE_INTEGRATION="$PWD/integration"; fi
           start=$SECONDS
-          ./demohaus up
+          ./demohaus up --sprache ${{ matrix.sprache }}
           echo "Aufbau: $((SECONDS - start)) s" >> "$GITHUB_STEP_SUMMARY"
 
       - name: ./demohaus check
-        run: ./demohaus check
+        run: ./demohaus check --sprache ${{ matrix.sprache }}
 
       - name: Speicher und Platz
         if: always()

@@ -3,6 +3,8 @@
 // das Demohaus angepasst (keine Supervisor-Aufrufe, keine Integration aus einem Arbeitsstand).
 // Node 22 oder neuer: fetch und WebSocket sind eingebaut, keine Pakete.
 
+import { t } from './texte.mjs';
+
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
@@ -24,13 +26,13 @@ export function bericht() {
         try {
             return await fn();
         } catch (e) {
-            check(`${titel}: ohne Abbruch`, false, String(e?.message ?? e));
+            check(t('e.ohne_abbruch', { titel }), false, String(e?.message ?? e));
             return undefined;
         }
     };
-    const ende = (wort = 'Prüfungen') => {
+    const ende = (wort = t('e.wort_pruefungen')) => {
         const dauer = Math.round((Date.now() - start) / 1000);
-        console.log(`\n${fehler.length === 0 ? 'GRÜN' : 'ROT'}: ${ok} ok, ${fehler.length} Fehler, ${wort} ${dauer} s`);
+        console.log(`\n${t(fehler.length === 0 ? 'e.ende_gruen' : 'e.ende_rot', { ok, fehler: fehler.length, wort, s: dauer })}`);
         for (const f of fehler) console.log(`  ✗ ${f}`);
         return fehler.length === 0 ? 0 : 1;
     };
@@ -45,7 +47,7 @@ export async function warten(was, sekunden, fn, pauseMs = 2000) {
             const r = await fn();
             if (r) return r;
         } catch (e) { letzter = String(e?.message ?? e); }
-        if (Date.now() > bis) throw new Error(`${was}: nach ${sekunden} s nicht erreicht${letzter ? ` (${letzter})` : ''}`);
+        if (Date.now() > bis) throw new Error(`${t('e.warten', { was, s: sekunden })}${letzter ? ` (${letzter})` : ''}`);
         await sleep(pauseMs);
     }
 }
@@ -77,15 +79,15 @@ export class HaWs {
         return new Promise((resolve, reject) => {
             const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/api/websocket`);
             const c = new HaWs(ws);
-            const timer = setTimeout(() => { ws.close(); reject(new Error('Websocket: keine Anmeldung in 30 s')); }, 30000);
+            const timer = setTimeout(() => { ws.close(); reject(new Error(t('e.b_ws_zeit'))); }, 30000);
             ws.onmessage = (ev) => {
                 const m = JSON.parse(String(ev.data));
                 if (m.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: token }));
                 else if (m.type === 'auth_ok') { clearTimeout(timer); resolve(c); }
-                else if (m.type === 'auth_invalid') { clearTimeout(timer); ws.close(); reject(new Error('Websocket: Anmeldung abgelehnt')); }
+                else if (m.type === 'auth_invalid') { clearTimeout(timer); ws.close(); reject(new Error(t('e.b_ws_abgelehnt'))); }
                 else c.#an(m);
             };
-            ws.onerror = () => { clearTimeout(timer); reject(new Error('Websocket-Fehler')); };
+            ws.onerror = () => { clearTimeout(timer); reject(new Error(t('e.b_ws_fehler'))); };
             ws.onclose = () => c.#zu();
         });
     }
@@ -96,14 +98,14 @@ export class HaWs {
             const { resolve, reject, timer } = this.#offen.get(m.id);
             clearTimeout(timer);
             this.#offen.delete(m.id);
-            if (m.success) resolve(m.result); else reject(new Error(`${m.error?.code ?? 'Fehler'}: ${m.error?.message ?? ''}`));
+            if (m.success) resolve(m.result); else reject(new Error(`${m.error?.code ?? 'error'}: ${m.error?.message ?? ''}`));
         }
     }
-    #zu() { for (const { reject, timer } of this.#offen.values()) { clearTimeout(timer); reject(new Error('Websocket geschlossen')); } this.#offen.clear(); }
+    #zu() { for (const { reject, timer } of this.#offen.values()) { clearTimeout(timer); reject(new Error(t('e.b_ws_zu'))); } this.#offen.clear(); }
     call(msg, sekunden = 60) {
         const id = ++this.#id;
         return new Promise((resolve, reject) => {
-            const timer = setTimeout(() => { this.#offen.delete(id); reject(new Error(`${msg.type}: keine Antwort in ${sekunden} s`)); }, sekunden * 1000);
+            const timer = setTimeout(() => { this.#offen.delete(id); reject(new Error(t('e.b_ws_antwort', { typ: msg.type, s: sekunden }))); }, sekunden * 1000);
             this.#offen.set(id, { resolve, reject, timer });
             this.#ws.send(JSON.stringify({ id, ...msg }));
         });
@@ -116,9 +118,9 @@ export async function haAnmelden(base, { username, password }) {
     const clientId = `${base}/`;
     const lf = await http('POST', `${base}/auth/login_flow`, { json: { client_id: clientId, handler: ['homeassistant', null], redirect_uri: clientId } });
     const r = await http('POST', `${base}/auth/login_flow/${lf.data?.flow_id}`, { json: { username, password, client_id: clientId } });
-    if (r.data?.type !== 'create_entry') throw new Error(`Anmeldung ${username} abgelehnt (${JSON.stringify(r.data?.errors ?? r.status)})`);
+    if (r.data?.type !== 'create_entry') throw new Error(t('e.b_anmeldung', { benutzer: username, info: JSON.stringify(r.data?.errors ?? r.status) }));
     const tok = await http('POST', `${base}/auth/token`, { form: { grant_type: 'authorization_code', code: r.data.result, client_id: clientId } });
-    if (!tok.data?.access_token) throw new Error(`kein Zugangstoken für ${username} (HTTP ${tok.status})`);
+    if (!tok.data?.access_token) throw new Error(t('e.b_token', { benutzer: username, status: tok.status }));
     return tok.data.access_token;
 }
 
@@ -133,10 +135,10 @@ export async function haEinrichten(base, benutzer) {
     let access;
     if (!schritte.find((s) => s.step === 'user')?.done) {
         const u = await http('POST', `${base}/api/onboarding/users`, { json: { client_id: clientId, ...benutzer } });
-        if (!u.data?.auth_code) throw new Error(`Einrichtung: Benutzer nicht angelegt (HTTP ${u.status})`);
+        if (!u.data?.auth_code) throw new Error(t('e.b_benutzer', { status: u.status }));
         const tok = await http('POST', `${base}/auth/token`, { form: { grant_type: 'authorization_code', code: u.data.auth_code, client_id: clientId } });
         access = tok.data?.access_token;
-        if (!access) throw new Error('Einrichtung: kein Zugangstoken');
+        if (!access) throw new Error(t('e.b_kein_token'));
     } else {
         access = await haAnmelden(base, benutzer);
     }

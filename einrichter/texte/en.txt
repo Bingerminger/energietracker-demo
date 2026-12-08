@@ -1,0 +1,230 @@
+# Messages of the demo house in English: one line per text, "key=Text". Read by the script ./demohaus (function t)
+# and by the setup container (lib/texte.mjs). {name} is a placeholder, \n a line break.
+# Same keys and placeholders as de.txt (test/texte.test.mjs checks that).
+
+# ── Script ./demohaus ────────────────────────────────────────────────────────
+sh.hilfe=Demo house: Home Assistant, the Energietracker integration, Energietracker and evcc with one demo household,\nset up and ready, with one command. All your computer needs is Docker with Compose v2.\n\n  ./demohaus up [--sprache de|en] [--ki] [--lan]   build, set up, check, show the logins\n  ./demohaus check                                 do app, sensors, evcc and statistics agree?\n  ./demohaus status                                running services and addresses\n  ./demohaus zugang                                addresses, users and passwords\n  ./demohaus down [--alles]                        stop; --alles also removes data, network and .env\n\n  --sprache de|en   language of the house and of the messages (otherwise from LANG: German for de*, else English)\n  --ki              Open WebUI on the Ollama of this computer, with the tool "energietracker"\n  --lan             reachable in your home network (with a warning, logins with passwords)\n\nOther ports: DEMOHAUS_PORT_HA (18123), DEMOHAUS_PORT_ET (18080), DEMOHAUS_PORT_EVCC (17070), DEMOHAUS_PORT_KI (13000).\nMore in the README.
+sh.befehl_unbekannt=Unknown command: {befehl}
+sh.option_unbekannt=Unknown option: {option}
+sh.sprache_wert=--sprache needs de or en
+sh.port_zahl=Port "{port}" is not a number
+sh.port_bereich=Port {port} is outside 1024 to 65535
+sh.zufall=Random value not created
+sh.kopf=Demo house {demohaus}: Energietracker {et}, Home Assistant {ha}, integration {integration}, evcc {evcc}
+sh.ki_lan=--ki works only without --lan (Open WebUI runs in the demo house without its own login).
+sh.a_vorpruefung=== Checks before the start
+sh.docker_fehlt=Docker is missing. Install it: https://docs.docker.com/get-docker/ (Linux: Docker Engine, macOS: Docker Desktop or OrbStack)
+sh.docker_aus=Docker is not running (or this user may not use it). Start Docker; on Linux add the user to the group "docker".
+sh.compose_fehlt=Docker Compose v2 is missing (command "docker compose"). Linux: package docker-compose-plugin.
+sh.compose_alt=Docker Compose {version} is too old, v2 or later is needed.
+sh.docker_ok=Docker {docker}, Compose {compose}
+sh.arch_ok=Architecture {arch}
+sh.arch_falsch=Architecture {arch} is not supported (64 bit only: x86_64 or arm64; Raspberry Pi: Raspberry Pi OS 64 bit).
+sh.speicher_wenig=Docker has only {mb} MB of memory; the demo house needs at least 2 GB (Docker Desktop: Settings → Resources).
+sh.speicher_knapp=Docker has {mb} MB of memory; just enough (without --ki)
+sh.speicher_ok=Memory for Docker: {mb} MB
+sh.platz_wenig=Only {gb} GB free on the drive of Docker; about 5 GB (images) plus data are needed.
+sh.platz_knapp={gb} GB free; the images need about 5 GB
+sh.platz_ok=Space: {gb} GB free
+sh.port_belegt=Port {port} is already in use. Choose another one, for example DEMOHAUS_PORT_{name}={vorschlag} ./demohaus up
+sh.ports_frei=Ports free: Home Assistant {ha}, Energietracker {et}, evcc {evcc}
+sh.ports_frei_ki=Ports free: Home Assistant {ha}, Energietracker {et}, evcc {evcc}, Open WebUI {ki}
+sh.sprache_bleibt=The demo house is already set up in the language "{alt}"; it stays. For "{neu}": ./demohaus down --alles, then ./demohaus up --sprache {neu}
+sh.lan_adresse=Address in the home network not found; give it with DEMOHAUS_HOST=<IP> ./demohaus up --lan.
+sh.lan_warnung=  WARNING --lan: Home Assistant, Energietracker and evcc can be reached by ANY device in your home network\n  (http://{host}:…). Only the passwords from .env protect them.\n  Use it in a trusted network only, then ./demohaus down.
+sh.film=Film: evcc shows a clear noon, the car charges with sunshine (back to the clock: ./demohaus up without --film)
+sh.a_images=== Images (fixed versions with digest)
+sh.images_fehler=Images not loaded. Check the network; on "error getting credentials" unlock the login of Docker (docker login) and run ./demohaus up again.
+sh.images_ki_fehler=Image of Open WebUI not loaded.
+sh.einrichter_fehler=Setup container not built (image node:{tag}).
+sh.images_ok=Images ready
+sh.a_vorbereiten=== Preparing (data, integration, dashboard template, evcc)
+sh.quelle_kein_ordner=DEMOHAUS_QUELLE={quelle} is not a folder.
+sh.quelle_lokal=Data from the local checkout {quelle} (development)
+sh.quelle_leer=The files of einrichter/daten.sha256 are missing in {quelle}.
+sh.quelle_fehler=Data from {quelle} not taken over.
+sh.vorlage_fehlt=DEMOHAUS_QUELLE_INTEGRATION={quelle}: examples/dashboard.yaml and examples/dashboard.de.yaml are missing.
+sh.vorlage_lokal=Dashboard templates from the local checkout {quelle} (development)
+sh.vorlage_fehler=Templates from {quelle} not taken over.
+sh.vorbereiten_fehler=Preparation failed (see above). Again: ./demohaus up · Clean up: ./demohaus down --alles
+sh.a_start=== Starting the services
+sh.start_fehler=Services not started (see above).
+sh.start_ok=Energietracker, Home Assistant, evcc, gate
+sh.a_einrichten=== Setting up (like a user, through the interfaces)
+sh.einrichten_fehler=Setup failed (see above). Again: ./demohaus up (continues where it stopped) · Clean up: ./demohaus down --alles
+sh.lan_fehler=Ports for the home network not opened.
+sh.lan_ok=Logins set, now reachable in the home network (http://{host}:…)
+sh.a_ki=== Open WebUI (--ki)
+sh.ki_schluessel=Key for Open WebUI is missing.
+sh.ki_start=Open WebUI not started.
+sh.ki_ollama=Ollama does not answer on 127.0.0.1:11434; Open WebUI then shows no models
+sh.ki_ok=Open WebUI started
+sh.a_pruefen=== Checking
+sh.bereit=Demo house ready after {s} s.
+sh.rot=Demo house runs after {s} s, but the check is RED (see above). ./demohaus check repeats it.
+sh.netz_ha_ungueltig=Network probe of Home Assistant not valid: it does not even reach Energietracker
+sh.netz_ha_aussen=Home Assistant reaches the internet (it should hang only in the internal network "haus")
+sh.netz_ha_ok=Home Assistant without a way out (reaches Energietracker, not github.com)
+sh.netz_evcc_ungueltig=Network probe of evcc not valid: it does not even reach Energietracker
+sh.netz_evcc_aussen=evcc reaches the internet (it should hang only in the internal network "haus")
+sh.netz_evcc_ok=evcc without a way out (reaches Energietracker, not github.com)
+sh.keine_env=No demo house set up (.env is missing). First ./demohaus up
+sh.zugang_titel=Demo house {version}
+sh.zugang_ha=  Home Assistant   {url}   user {benutzer}, password {passwort}
+sh.zugang_ha_was=                   (start page "Demo house" from the template of the integration, Energietracker in the sidebar, energy dashboard)
+sh.zugang_et_passwort=  Energietracker   {url}   password {passwort}
+sh.zugang_et_offen=  Energietracker   {url}   (no login, only from this computer)
+sh.zugang_evcc=  evcc             {url}   admin password {passwort}
+sh.zugang_ki=  Open WebUI       {url}   (Ollama of this computer, tool "energietracker")
+sh.zugang_film=  Film             evcc shows a clear noon, the car charges with sunshine (back to the clock: ./demohaus up)
+sh.zugang_datei=  The logins are only in {datei} (permissions 600) and work only for this demo house.
+sh.down_image=Image {image} could not be removed
+sh.down_alles=Containers, volumes (data), networks, setup image and .env removed
+sh.down_images=The downloaded images stay (other projects may share them). Remove them with:
+sh.down_ok=stopped; the data stays (./demohaus up starts again, ./demohaus down --alles removes everything)
+
+# ── Setup container: report and waiting ─────────────────────────────────────
+e.ende_gruen=GREEN: {ok} ok, 0 errors, {wort} {s} s
+e.ende_rot=RED: {ok} ok, {fehler} errors, {wort} {s} s
+e.wort_pruefungen=checks
+e.wort_vorbereitung=preparation
+e.wort_einrichtung=setup
+e.ohne_abbruch={titel}: ran through
+e.warten={was}: not reached after {s} s
+e.fehlt=missing
+e.keine=none
+e.nicht_gesetzt=not set
+e.aufruf=Usage: main.mjs quelle-laden|vorlage-laden|vorbereiten|einrichten|pruefen|zugang|geheimnis <name>
+
+# ── Setup container: sections ───────────────────────────────────────────────
+e.a_daten=Data of the demo household
+e.a_ausrichten=Aligning to today
+e.a_integration=Integration "Energietracker" for Home Assistant
+e.a_vorlage=Dashboard template of the integration
+e.a_abgleich=Comparing the figures (tools/demohaus.mjs pruefen)
+e.a_ki=Open WebUI (--ki)
+
+# ── Setup container: quelle-laden and vorbereiten ───────────────────────────
+e.q_fehlt=missing
+e.q_gleich=same
+e.q_anders=different
+e.q_offen=no checksum
+e.v_lokal=Data from the local checkout (DEMOHAUS_QUELLE)
+e.v_lokal_anders={n} file(s) differ from daten.sha256 (development; a release checks strictly)
+e.v_daten_da=Data at {ref} already loaded and checked
+e.v_daten_geladen={n} files at {ref} loaded, checksums match
+e.v_ausgerichtet_schon=already aligned to {tag} ({sprache})
+e.v_sprache_bleibt=Language stays {alt}; for {neu}: ./demohaus down --alles, then ./demohaus up --sprache {neu}
+e.v_daten_alt=The data end on the day before {tag}; ./demohaus down --alles and then ./demohaus up bring them to today
+e.v_ausgerichtet=all versions aligned to {tag} (last day yesterday), language {sprache}
+e.v_integration_da=Integration {version} already in custom_components
+e.v_integration_neu=Integration {version} from the release ZIP (checksum matches, {n} entries)
+e.v_integration_ersetzt=Integration {version} from the release ZIP (checksum matches, {n} entries), replaces {alt}
+e.v_vorlage_lokal=examples/{datei} from the local checkout (DEMOHAUS_QUELLE_INTEGRATION)
+e.v_vorlage_anders=examples/{datei} differs from the checksum in versions.env (development; a release checks strictly)
+e.v_vorlage_geladen=examples/{datei} at {ref} loaded, checksum matches
+e.v_evcc_json=Charging sessions present
+e.v_evcc_json_fehlt=evcc.json is missing
+e.v_evcc_konfig=Configuration (charge point "{ladepunkt}", vehicle "{fahrzeug}")
+e.v_evcc_konfig_gleich=Configuration (charge point "{ladepunkt}", vehicle "{fahrzeug}") unchanged
+e.v_film=Film: evcc shows a clear noon whatever the time (the car charges with sunshine)
+e.v_evcc_db_neu=Database with {n} charging sessions created
+e.v_evcc_db_da=Database already there (evcc keeps writing to it)
+
+# ── Setup container: einrichten ─────────────────────────────────────────────
+e.e_vorbereitet=prepared
+e.e_erst_vorbereiten=run "vorbereiten" first
+e.e_et_version=reachable, version {version}
+e.e_erwartet=expected {version}
+e.e_sicherung=Backup of the demo household imported (POST /api/backup/import)
+e.e_sicherung_da=Backup already imported
+e.e_einstellungen=evcc (http://evcc:7070), weather sync and language set
+e.e_wetter=Weather from Open-Meteo synced ({n} new days: archive {archiv}, forecast {vorhersage})
+e.e_wetter_fehler=Weather sync: HTTP {status} {text} (without a network the weather of the backup stays)
+e.e_lesekey=Read key for Home Assistant
+e.e_kikey=Key for Open WebUI (AI interface)
+e.e_schluessel_fehler=Key "{name}" not created (HTTP {status})
+e.e_passwort_da=Login with password already on
+e.e_passwort=Login with password switched on (--lan)
+e.e_w_ersteinrichtung=Onboarding
+e.e_w_ha_laeuft=Home Assistant running
+e.e_w_extra=Integrations of the onboarding
+e.e_w_statistik=Statistics {id}
+e.e_w_sensoren=Sensors of the integration
+e.e_ha_neu=Onboarding, user "{benutzer}"
+e.e_ha_angemeldet=User "{benutzer}" logged in
+e.e_ort=Location {ort} (rounded), Europe/Berlin, EUR, metric, language {sprache}
+e.e_analytics=Analytics off (no telemetry)
+e.e_extra_weg=Integrations of the onboarding that need the internet removed ({liste})
+e.e_integration_da=Integration already set up
+e.e_integration=Integration set up (http://energietracker, read key)
+e.e_statistik=Long-term statistics: {zaehler} meters and {kosten} cost series ({neu} newly imported, {stunden} hourly values)
+e.e_energie=Energy dashboard set up (costs on {n} sources), check of Home Assistant without findings
+e.e_sensoren=Sensors of the integration created
+e.e_zu_wenige=too few
+e.e_dashboard=Dashboard "{titel}" from examples/{datei} of the integration as start page ({weg} sections without their utility removed)
+e.e_dashboard_fehler=Dashboard from the template
+e.e_seitenleiste=Energietracker in the sidebar ({url})
+e.e_evcc_pw_neu=Admin password set
+e.e_evcc_pw_da=Admin password was already set
+e.e_evcc_vorgaenge=Charging sessions in evcc: {n}
+
+# ── Setup container: pruefen ────────────────────────────────────────────────
+e.p_version=Version {version}
+e.p_uebersicht=Summary with {n} meters
+e.p_evcc_adresse=evcc address http://evcc:7070
+e.p_wetter=Weather sync on (location {ort})
+e.p_integration=Integration loaded
+e.p_extra=no integrations with a way out (met, radio_browser, google_translate)
+e.p_analytics=Analytics off
+e.p_sensoren=Sensors of the integration = Energietracker ({n} entities)
+e.p_dashboard=Dashboard from the template, all placeholders replaced
+e.p_dashboard_sprache=… in the language of the house ({sprache})
+e.p_startseite=… and start page for everyone
+e.p_seitenleiste=Energietracker in the sidebar
+e.p_energie=Energy dashboard without findings
+e.p_evcc_vorgaenge=Charging sessions of the household in evcc ({n})
+e.p_evcc_vorgaenge_soll=Charging sessions of the household in evcc ({n}, created {soll})
+e.p_evcc_live=Live view: {titel}, charge point {ladepunkte}
+e.p_w_sonne=Sunshine in evcc
+e.p_film=Film: noon sunshine in evcc (PV {w} W)
+e.p_film_laedt=Charge point {titel}: charging with {w} W
+e.p_film_laedt_nicht=Charge point {titel}: not charging yet (evcc switches on after about a minute of surplus)
+e.p_ki_werkzeug=Tool server "energietracker" (AI interface) entered
+e.p_ki_erreicht=Open WebUI reaches the AI interface
+e.p_ki_modelle=Models from the Ollama of this computer: {n}
+e.p_ki_keine=no models: Ollama is not running on this computer (port 11434) or has no model
+e.p_abgleich=Comparing the figures
+e.p_abgleich_exit=exit {code}
+e.p_abgleich_sprache=The comparison comes from tools/demohaus.mjs of the app repository and reports in German.
+e.p_werkzeug_fehlt=tools/demohaus.mjs is missing: own checks only
+
+# ── Setup container: errors of the building blocks ──────────────────────────
+e.d_pruefsummen_fehlen=Checksums missing in daten.sha256 for {liste}
+e.d_pruefsumme_falsch={datei}: wrong checksum ({ist}… instead of {soll}…)
+e.d_pfad=Path not allowed: {pfad}
+e.d_zip_ende=ZIP: end of the directory missing
+e.d_zip_kaputt=ZIP: directory damaged
+e.d_zip_pfade=energietracker.zip: paths not allowed: {liste}
+e.d_zip_manifest=energietracker.zip: manifest.json missing
+e.d_zip_version=energietracker.zip: version {ist} instead of {soll}
+e.d_vorlage_lokal_fehlt=examples/{datei} is missing in the local checkout (DEMOHAUS_QUELLE_INTEGRATION)
+e.d_ref_kein_commit=DASHBOARD_REF is not a commit: {ref}
+e.d_vorlage_pruefsumme_fehlt=Checksum for examples/{datei} missing in versions.env
+e.d_vorlage_fehlt=Dashboard template {datei} is missing (first ./demohaus up)
+e.d_daten_fehlen=Data missing: demo-data/demohaus/{datei}
+e.d_werkzeug_fehlt=tools/demohaus.mjs is missing in the source
+e.d_nicht_geschrieben=ausrichten did not write {datei}
+e.d_export_fehlt=tools/demohaus.mjs does not export {name}
+e.c_platzhalter=evcc.yaml: placeholders left: {liste}
+e.c_zeit=Time not readable: {wert}
+e.c_passwort=evcc: password not set (HTTP {status} {text})
+e.b_ws_zeit=Websocket: no login within 30 s
+e.b_ws_abgelehnt=Websocket: login refused
+e.b_ws_fehler=Websocket error
+e.b_ws_zu=Websocket closed
+e.b_ws_antwort={typ}: no answer within {s} s
+e.b_anmeldung=Login {benutzer} refused ({info})
+e.b_token=no access token for {benutzer} (HTTP {status})
+e.b_benutzer=Onboarding: user not created (HTTP {status})
+e.b_kein_token=Onboarding: no access token

@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
+import { t } from './texte.mjs';
 
 export const ZUSTAND = '/zustand';
 export const QUELLE = join(ZUSTAND, 'quelle');
@@ -63,13 +64,13 @@ export async function laden(url, { versuche = 3 } = {}) {
 export async function quelleVonGithub(ref) {
     const liste = dateiliste();
     const offen = liste.filter((d) => !/^[0-9a-f]{64}$/.test(d.hash));
-    if (offen.length) throw new Error(`Prüfsummen fehlen in daten.sha256 für ${offen.map((d) => d.pfad).join(', ')}`);
+    if (offen.length) throw new Error(t('e.d_pruefsummen_fehlen', { liste: offen.map((d) => d.pfad).join(', ') }));
     const tmp = `${QUELLE}.neu`;
     rmSync(tmp, { recursive: true, force: true });
     for (const d of liste) {
         const buf = await laden(`https://raw.githubusercontent.com/${APP_REPO}/${encodeURIComponent(ref)}/${d.pfad}`);
         const ist = sha256(buf);
-        if (ist !== d.hash) throw new Error(`${d.pfad}: Prüfsumme falsch (${ist.slice(0, 12)}… statt ${d.hash.slice(0, 12)}…)`);
+        if (ist !== d.hash) throw new Error(t('e.d_pruefsumme_falsch', { datei: d.pfad, ist: ist.slice(0, 12), soll: d.hash.slice(0, 12) }));
         const ziel = join(tmp, sicherPfad(d.pfad));
         mkdirSync(dirname(ziel), { recursive: true });
         writeFileSync(ziel, buf);
@@ -91,7 +92,7 @@ export function quelleVergleichen() {
 
 function sicherPfad(p) {
     const n = normalize(p);
-    if (n.startsWith('/') || n.split('/').includes('..')) throw new Error(`Pfad nicht erlaubt: ${p}`);
+    if (n.startsWith('/') || n.split('/').includes('..')) throw new Error(t('e.d_pfad', { pfad: p }));
     return n;
 }
 
@@ -102,12 +103,12 @@ export function zipNamen(buf) {
     for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
         if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
     }
-    if (eocd < 0) throw new Error('ZIP: Ende des Verzeichnisses fehlt');
+    if (eocd < 0) throw new Error(t('e.d_zip_ende'));
     const anzahl = buf.readUInt16LE(eocd + 10);
     let p = buf.readUInt32LE(eocd + 16);
     const namen = [];
     for (let k = 0; k < anzahl; k++) {
-        if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('ZIP: Verzeichnis beschädigt');
+        if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error(t('e.d_zip_kaputt'));
         const ln = buf.readUInt16LE(p + 28); const le = buf.readUInt16LE(p + 30); const lc = buf.readUInt16LE(p + 32);
         namen.push(buf.toString('utf8', p + 46, p + 46 + ln));
         p += 46 + ln + le + lc;
@@ -123,11 +124,11 @@ export function integrationVersion(ordner) {
 export async function integrationInstallieren(version, pruefsumme, ziel) {
     const buf = await laden(`https://github.com/${INT_REPO}/releases/download/${encodeURIComponent(version)}/energietracker.zip`);
     const ist = sha256(buf);
-    if (ist !== pruefsumme) throw new Error(`energietracker.zip ${version}: Prüfsumme falsch (${ist.slice(0, 12)}… statt ${String(pruefsumme).slice(0, 12)}…)`);
+    if (ist !== pruefsumme) throw new Error(t('e.d_pruefsumme_falsch', { datei: `energietracker.zip ${version}`, ist: ist.slice(0, 12), soll: String(pruefsumme).slice(0, 12) }));
     const namen = zipNamen(buf);
     const boese = namen.filter((n) => n.startsWith('/') || n.includes('\\') || n.split('/').includes('..'));
-    if (boese.length) throw new Error(`energietracker.zip: Pfade nicht erlaubt: ${boese.join(', ')}`);
-    if (!namen.includes('manifest.json')) throw new Error('energietracker.zip: manifest.json fehlt');
+    if (boese.length) throw new Error(t('e.d_zip_pfade', { liste: boese.join(', ') }));
+    if (!namen.includes('manifest.json')) throw new Error(t('e.d_zip_manifest'));
     const tmp = '/tmp/integration';
     rmSync(tmp, { recursive: true, force: true });
     mkdirSync(tmp, { recursive: true });
@@ -137,7 +138,7 @@ export async function integrationInstallieren(version, pruefsumme, ziel) {
     mkdirSync(neu, { recursive: true });
     execFileSync('unzip', ['-q', '-o', join(tmp, 'energietracker.zip'), '-d', neu], { stdio: ['ignore', 'inherit', 'inherit'] });
     const v = integrationVersion(neu);
-    if (`v${v}` !== version && v !== version) throw new Error(`energietracker.zip: Version ${v} statt ${version}`);
+    if (`v${v}` !== version && v !== version) throw new Error(t('e.d_zip_version', { ist: v, soll: version }));
     rmSync(ziel, { recursive: true, force: true });
     mkdirSync(dirname(ziel), { recursive: true });
     renameSync(neu, ziel);
@@ -169,15 +170,15 @@ export async function vorlageHolen(sprache, { ref, lokal = false, env = process.
     let buf;
     if (lokal) {
         const f = join(VORLAGE_LOKAL, 'examples', datei);
-        if (!existsSync(f)) throw new Error(`examples/${datei} fehlt im lokalen Checkout (DEMOHAUS_QUELLE_INTEGRATION)`);
+        if (!existsSync(f)) throw new Error(t('e.d_vorlage_lokal_fehlt', { datei }));
         buf = readFileSync(f);
     } else {
         rmSync(VORLAGE_LOKAL, { recursive: true, force: true });
-        if (!/^[0-9a-f]{40}$/.test(String(ref))) throw new Error(`DASHBOARD_REF ist kein Commit: ${ref}`);
-        if (!/^[0-9a-f]{64}$/.test(String(pruefsumme))) throw new Error(`Prüfsumme für examples/${datei} fehlt in versions.env`);
+        if (!/^[0-9a-f]{40}$/.test(String(ref))) throw new Error(t('e.d_ref_kein_commit', { ref }));
+        if (!/^[0-9a-f]{64}$/.test(String(pruefsumme))) throw new Error(t('e.d_vorlage_pruefsumme_fehlt', { datei }));
         buf = await laden(`https://raw.githubusercontent.com/${INT_REPO}/${ref}/examples/${datei}`);
         const ist = sha256(buf);
-        if (ist !== pruefsumme) throw new Error(`examples/${datei}: Prüfsumme falsch (${ist.slice(0, 12)}… statt ${String(pruefsumme).slice(0, 12)}…)`);
+        if (ist !== pruefsumme) throw new Error(t('e.d_pruefsumme_falsch', { datei: `examples/${datei}`, ist: ist.slice(0, 12), soll: String(pruefsumme).slice(0, 12) }));
     }
     mkdirSync(VORLAGE, { recursive: true });
     writeFileSync(join(VORLAGE, `${datei}.neu`), buf);
@@ -189,7 +190,7 @@ export async function vorlageHolen(sprache, { ref, lokal = false, env = process.
 export function dashboardVorlage(sprache) {
     const { datei } = vorlageFuer(sprache);
     const f = join(VORLAGE, datei);
-    if (!existsSync(f)) throw new Error(`Dashboard-Vorlage ${datei} fehlt (erst ./demohaus up)`);
+    if (!existsSync(f)) throw new Error(t('e.d_vorlage_fehlt', { datei }));
     return { datei, text: readFileSync(f, 'utf8') };
 }
 
@@ -206,13 +207,13 @@ export const WERKZEUG = join(QUELLE, 'tools', 'demohaus.mjs');
  * übersetzt mit --sprache en (demo-data/translations.json). Erst in einen neuen Ordner, dann tauschen.
  */
 export function ausrichten(heute, sprache) {
-    for (const f of QUELL_DATEIEN) if (!existsSync(join(QUELL_ORDNER, f))) throw new Error(`Daten fehlen: demo-data/demohaus/${f}`);
-    if (!existsSync(WERKZEUG)) throw new Error('tools/demohaus.mjs fehlt in der Quelle');
+    for (const f of QUELL_DATEIEN) if (!existsSync(join(QUELL_ORDNER, f))) throw new Error(t('e.d_daten_fehlen', { datei: f }));
+    if (!existsSync(WERKZEUG)) throw new Error(t('e.d_werkzeug_fehlt'));
     const tmp = `${DATEN}.neu`;
     rmSync(tmp, { recursive: true, force: true });
     execFileSync(process.execPath, [WERKZEUG, 'ausrichten', '--heute', heute, '--sprache', sprache, '--aus', QUELL_ORDNER, '--nach', tmp],
         { stdio: ['ignore', 'inherit', 'inherit'], cwd: QUELLE, timeout: 300000 });
-    for (const f of DATEIEN) if (!existsSync(join(tmp, f))) throw new Error(`ausrichten hat ${f} nicht geschrieben`);
+    for (const f of DATEIEN) if (!existsSync(join(tmp, f))) throw new Error(t('e.d_nicht_geschrieben', { datei: f }));
     rmSync(DATEN, { recursive: true, force: true });
     renameSync(tmp, DATEN);
 }
@@ -244,7 +245,7 @@ export async function haDaten() {
     const ha = lesen('homeassistant.json');
     const w = await werkzeug();
     for (const f of ['haZeilen', 'haMeta', 'haEinspielen']) {
-        if (typeof w[f] !== 'function') throw new Error(`tools/demohaus.mjs exportiert ${f} nicht`);
+        if (typeof w[f] !== 'function') throw new Error(t('e.d_export_fehlt', { name: f }));
     }
     return { ha, w };
 }
