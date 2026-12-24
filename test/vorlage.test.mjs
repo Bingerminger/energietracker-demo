@@ -9,7 +9,7 @@ import { parseYaml } from '../einrichter/lib/yaml.mjs';
 const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url);
 const versionen = Object.fromEntries(readFileSync(new URL('../versions.env', import.meta.url), 'utf8').split('\n')
     .filter((z) => /^[A-Z_0-9]+=/.test(z)).map((z) => [z.slice(0, z.indexOf('=')), z.slice(z.indexOf('=') + 1)]));
-const EN = 'dashboard-v1.2.0.yaml';
+const EN = 'dashboard-v1.3.0.yaml';   // Integration 1.3.0: kürzere Namen einiger Kacheln (dashboard-v1.2.0.yaml bleibt für yaml.test)
 const DE = 'dashboard.de.yaml';
 
 test('versions.env: fester Commit und Prüfsumme je Sprache, Testdateien sind genau diese Stände', () => {
@@ -17,7 +17,7 @@ test('versions.env: fester Commit und Prüfsumme je Sprache, Testdateien sind ge
     assert.deepEqual(vorlageFuer('de', versionen), { datei: 'dashboard.de.yaml', pruefsumme: versionen.DASHBOARD_DE_SHA256 });
     assert.deepEqual(vorlageFuer('en', versionen), { datei: 'dashboard.yaml', pruefsumme: versionen.DASHBOARD_SHA256 });
     assert.equal(sha256(readFileSync(fx(DE))), versionen.DASHBOARD_DE_SHA256, 'test/fixtures/dashboard.de.yaml = DASHBOARD_DE_SHA256');
-    assert.equal(sha256(readFileSync(fx(EN))), versionen.DASHBOARD_SHA256, 'englische Vorlage unverändert seit 1.2.0');
+    assert.equal(sha256(readFileSync(fx(EN))), versionen.DASHBOARD_SHA256, 'test/fixtures/dashboard-v1.3.0.yaml = DASHBOARD_SHA256');
 });
 
 test('Deutsche Vorlage liest sich wie mit PyYAML', () => {
